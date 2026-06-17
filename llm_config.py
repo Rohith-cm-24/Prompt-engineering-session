@@ -12,6 +12,7 @@ Two modes:
        LITELLM_API_BASE=https://...    # proxy URL — required in this mode
        LITELLM_MODEL=gpt-4o-mini
 """
+import json
 import os
 from pathlib import Path
 
@@ -80,3 +81,66 @@ class LiteLLMChat:
 
 def get_llm():
     return LiteLLMChat(model=MODEL, api_key=API_KEY, api_base=API_BASE)
+
+
+def evaluate_with_llm(llm, output: str, criteria: list) -> dict:
+    """
+    LLM-as-judge evaluator. Scores an output against rubric criteria.
+
+    Args:
+        llm: LiteLLMChat instance
+        output: The text output to evaluate
+        criteria: List of {"name": str, "description": str} dicts
+
+    Returns:
+        {
+          "type": "llm_judge",
+          "overall": int (0-100),
+          "criteria": [{"name": str, "score": int (1-5), "reason": str}]
+        }
+    """
+    criteria_text = "\n".join(
+        f'{i + 1}. {c["name"]}: {c["description"]}'
+        for i, c in enumerate(criteria)
+    )
+
+    prompt = f"""You are an expert evaluator assessing the quality of AI prompt engineering outputs.
+
+Rate the following output on each criterion using a scale of 1 to 5:
+  1 = Very Poor  2 = Poor  3 = Acceptable  4 = Good  5 = Excellent
+
+EVALUATION CRITERIA:
+{criteria_text}
+
+OUTPUT TO EVALUATE:
+\"\"\"
+{output[:3000]}
+\"\"\"
+
+Respond with ONLY valid JSON — no markdown fences, no extra text:
+{{
+  "criteria": [
+    {{"name": "CriterionName", "score": 4, "reason": "One concise sentence."}}
+  ],
+  "overall": 75
+}}
+
+Rules:
+- "overall" is a 0-100 score = round(average_of_all_scores / 5 * 100)
+- Include every criterion in the same order as listed above
+- "reason" must be a single sentence, under 15 words"""
+
+    response = llm.invoke([HumanMessage(content=prompt)])
+    raw = response.content.strip()
+
+    # Strip markdown code fences if model wraps in them
+    if raw.startswith("```"):
+        parts = raw.split("```")
+        raw = parts[1] if len(parts) > 1 else raw
+        if raw.startswith("json"):
+            raw = raw[4:]
+        raw = raw.strip()
+
+    parsed = json.loads(raw)
+    parsed["type"] = "llm_judge"
+    return parsed

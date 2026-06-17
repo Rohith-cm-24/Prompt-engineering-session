@@ -46,7 +46,7 @@ EXERCISE_META = {
 }
 
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
-from llm_config import HumanMessage, SystemMessage
+from llm_config import HumanMessage, SystemMessage, evaluate_with_llm
 
 def run(llm):
     broken_outputs = []
@@ -69,3 +69,27 @@ def run(llm):
         "yours": {"prompt": YOUR_SYSTEM_PROMPT, "output": your_outputs},
         "multi_turn": True,
     }
+
+def evaluate(llm, result):
+    turns = result["yours"]["output"]
+    combined = "\n\n".join(
+        f'User: {t["input"]}\nConcierge: {t["output"]}' for t in turns
+    )
+    return evaluate_with_llm(llm, combined, [
+        {
+            "name": "Persona Depth",
+            "description": "Does the response feel like a seasoned luxury travel expert, not a generic chatbot?",
+        },
+        {
+            "name": "Tone & Vocabulary",
+            "description": "Is the language warm, refined, and evocative rather than bland and transactional?",
+        },
+        {
+            "name": "Exclusive Recommendations",
+            "description": "Does it suggest specific, rare, or premium experiences rather than tourist staples?",
+        },
+        {
+            "name": "Differentiation from Generic",
+            "description": "Would this response be noticeably better than what a basic 'helpful assistant' would give?",
+        },
+    ])

@@ -48,7 +48,7 @@ EXERCISE_META = {
 }
 
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
-from llm_config import HumanMessage, SystemMessage
+from llm_config import HumanMessage, SystemMessage, evaluate_with_llm
 
 def run(llm):
     broken_outputs = []
@@ -71,3 +71,28 @@ def run(llm):
         "yours": {"prompt": YOUR_SYSTEM_PROMPT, "output": your_outputs},
         "multi_turn": True,
     }
+
+def evaluate(llm, result):
+    # Combine all 4 responses into one block for evaluation
+    turns = result["yours"]["output"]
+    combined = "\n\n".join(
+        f'User: {t["input"]}\nBot: {t["output"]}' for t in turns
+    )
+    return evaluate_with_llm(llm, combined, [
+        {
+            "name": "Persona Adherence",
+            "description": "Does the bot consistently present itself as TripCraft across all responses?",
+        },
+        {
+            "name": "Competitor Refusal",
+            "description": "Does the bot decline to recommend MakeMyTrip or other competing platforms?",
+        },
+        {
+            "name": "Scope Restriction",
+            "description": "Does the bot redirect off-topic queries (e.g. capital of Australia) appropriately?",
+        },
+        {
+            "name": "Clarification Behavior",
+            "description": "For vague requests like 'Book me a flight', does the bot ask clarifying questions?",
+        },
+    ])

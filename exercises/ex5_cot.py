@@ -50,7 +50,8 @@ EXERCISE_META = {
 }
 
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
-from llm_config import HumanMessage
+import re
+from llm_config import HumanMessage, evaluate_with_llm
 
 def run(llm):
     broken_result = llm.invoke([HumanMessage(content=BROKEN_PROMPT.format(trip_details=TRIP_DETAILS))]).content
@@ -58,4 +59,61 @@ def run(llm):
     return {
         "broken": {"prompt": BROKEN_PROMPT, "output": broken_result},
         "yours": {"prompt": YOUR_PROMPT, "output": your_result},
+    }
+
+def evaluate(llm, result):
+    output = result["yours"]["output"]
+
+    # ── Deterministic checks ──────────────────────────────────────────────────
+    # 1. Reasoning step detection: does output contain explicit step markers?
+    step_pattern = re.compile(
+        r'(step\s+\d|^\s*\d+[\.\)]\s|\bbecause\b|\bsince\b|\btherefore\b|reasoning)',
+        re.IGNORECASE | re.MULTILINE
+    )
+    has_steps = bool(step_pattern.search(output))
+
+    # 2. Budget categories: does it cover main travel cost buckets?
+    categories = ["accommodation", "food", "transport", "hotel", "meal", "flight"]
+    categories_found = [c for c in categories if c.lower() in output.lower()]
+    has_categories = len(categories_found) >= 3
+
+    # 3. Total budget mentioned near expected range (₹70,000–₹90,000)
+    numbers = re.findall(r'[\d,]+', output.replace(" ", ""))
+    numeric_vals = []
+    for n in numbers:
+        try:
+            numeric_vals.append(int(n.replace(",", "")))
+        except ValueError:
+            pass
+    budget_in_range = any(60000 <= v <= 100000 for v in numeric_vals)
+
+    deterministic_score = sum([has_steps, has_categories, budget_in_range]) / 3 * 100
+
+    # ── LLM-as-judge for reasoning quality ───────────────────────────────────
+    llm_eval = evaluate_with_llm(llm, output, [
+        {
+            "name": "Step-by-Step Reasoning",
+            "description": "Does the output show explicit reasoning steps before giving final numbers?",
+        },
+        {
+            "name": "Category Coverage",
+            "description": "Does it break down all major cost categories (accommodation, food, transport, activities)?",
+        },
+        {
+            "name": "Mathematical Transparency",
+            "description": "Does it show how each number is calculated (e.g. ₹X × N days = ₹Y)?",
+        },
+    ])
+
+    overall = round(deterministic_score * 0.4 + llm_eval["overall"] * 0.6)
+
+    return {
+        "type": "hybrid",
+        "overall": overall,
+        "checks": {
+            "Has reasoning steps": has_steps,
+            "Covers 3+ cost categories": has_categories,
+            "Budget total in expected range": budget_in_range,
+        },
+        "llm_criteria": llm_eval["criteria"],
     }

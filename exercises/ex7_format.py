@@ -55,6 +55,9 @@ EXERCISE_META = {
 import json
 from llm_config import HumanMessage
 
+_REQUIRED_KEYS = {"name", "cuisine", "price_range", "must_try", "vibe"}
+_VALID_PRICE_RANGES = {"₹", "₹₹", "₹₹₹"}
+
 def run(llm):
     broken_result = llm.invoke([
         HumanMessage(content=BROKEN_PROMPT.format(city=TEST_CITY, dietary=TEST_DIETARY))
@@ -76,4 +79,54 @@ def run(llm):
         "broken": {"prompt": BROKEN_PROMPT, "output": broken_result},
         "yours": {"prompt": YOUR_PROMPT, "output": your_result},
         "json_valid": json_valid,
+    }
+
+def evaluate(llm, result):
+    output = result["yours"]["output"].strip()
+    checks = {}
+
+    try:
+        # Strip markdown fences if model wraps output
+        clean = output
+        if clean.startswith("```"):
+            parts = clean.split("```")
+            clean = parts[1] if len(parts) > 1 else clean
+            if clean.startswith("json"):
+                clean = clean[4:]
+            clean = clean.strip()
+
+        parsed = json.loads(clean)
+        checks["Valid JSON"] = True
+        checks["Is an array"] = isinstance(parsed, list)
+        checks["Exactly 3 items"] = isinstance(parsed, list) and len(parsed) == 3
+
+        if isinstance(parsed, list) and len(parsed) > 0:
+            all_keys = all(_REQUIRED_KEYS.issubset(set(item.keys())) for item in parsed)
+            checks["All 5 required keys present"] = all_keys
+            valid_prices = all(
+                item.get("price_range") in _VALID_PRICE_RANGES
+                for item in parsed
+            )
+            checks["price_range uses ₹/₹₹/₹₹₹"] = valid_prices
+        else:
+            checks["All 5 required keys present"] = False
+            checks["price_range uses ₹/₹₹/₹₹₹"] = False
+
+    except (json.JSONDecodeError, Exception):
+        checks = {
+            "Valid JSON": False,
+            "Is an array": False,
+            "Exactly 3 items": False,
+            "All 5 required keys present": False,
+            "price_range uses ₹/₹₹/₹₹₹": False,
+        }
+
+    passed = sum(1 for v in checks.values() if v)
+    total = len(checks)
+    overall = round(passed / total * 100)
+
+    return {
+        "type": "deterministic",
+        "overall": overall,
+        "checks": checks,
     }

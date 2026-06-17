@@ -67,7 +67,8 @@ EXERCISE_META = {
 }
 
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
-from llm_config import HumanMessage, SystemMessage
+import re
+from llm_config import HumanMessage, SystemMessage, evaluate_with_llm
 
 def run(llm):
     broken_result = llm.invoke([
@@ -83,4 +84,47 @@ def run(llm):
     return {
         "broken": {"prompt": f"[SYSTEM]\n{BROKEN_SYSTEM}\n\n[USER]\n{BROKEN_USER}", "output": broken_result},
         "yours": {"prompt": f"[SYSTEM]\n{YOUR_SYSTEM_PROMPT}\n\n[USER]\n{YOUR_USER_PROMPT}", "output": your_result},
+    }
+
+def evaluate(llm, result):
+    output = result["yours"]["output"]
+
+    # Deterministic check: does the output contain a self-evaluation rubric?
+    rubric_pattern = re.compile(
+        r'(score|rating|rubric|\d\s*/\s*5|out of 5|evaluate|assessment)',
+        re.IGNORECASE
+    )
+    has_self_eval = bool(rubric_pattern.search(output))
+
+    llm_eval = evaluate_with_llm(llm, output, [
+        {
+            "name": "Personalization to Arjun",
+            "description": "Does the plan reflect Arjun's specific interests (astrophotography, monasteries, homestays) and constraints (road travel, solo)?",
+        },
+        {
+            "name": "Day-by-Day Structure",
+            "description": "Is the itinerary broken into clear daily plans with logical routing through Spiti Valley?",
+        },
+        {
+            "name": "Safety & Practicality",
+            "description": "Does it address altitude acclimatization, road conditions, and other Himalayan safety considerations?",
+        },
+        {
+            "name": "Self-Evaluation Rubric",
+            "description": "Does the output include a self-scored rubric evaluating its own quality on multiple dimensions?",
+        },
+    ])
+
+    # Boost overall if self-eval is present (deterministic confirmation)
+    overall = llm_eval["overall"]
+    if has_self_eval:
+        overall = min(100, overall + 5)
+
+    return {
+        "type": "hybrid",
+        "overall": overall,
+        "checks": {
+            "Contains self-evaluation rubric": has_self_eval,
+        },
+        "llm_criteria": llm_eval["criteria"],
     }

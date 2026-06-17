@@ -20,8 +20,21 @@ BROKEN_PROMPT = "Give me a travel itinerary."
 # ── Your fixed version ───────────────────────────────────────────────────────
 # HINT: Think about — destination, duration, number of days, traveler type,
 #       what each day should contain, level of detail, tone.
+# YOUR_PROMPT = """
+# Give me a travel itinerary.
+# """
+
 YOUR_PROMPT = """
-Give me a travel itinerary.
+Create a 5-day travel itinerary for a solo traveler visiting Kyoto, Japan in April.
+Budget: ₹1,20,000 total. The traveler enjoys temples, local food, and photography.
+
+For each day, include:
+- Morning activity (with specific location name)
+- Afternoon activity (with specific location name)  
+- Evening activity + dinner recommendation
+- Estimated cost for the day
+
+Format: one section per day, using "Day 1:", "Day 2:", etc. as headers.
 """
 
 # ── Metadata (shown in UI) ───────────────────────────────────────────────────
@@ -35,7 +48,7 @@ EXERCISE_META = {
 }
 
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
-from llm_config import HumanMessage
+from llm_config import HumanMessage, evaluate_with_llm
 
 def run(llm):
     broken_result = llm.invoke([HumanMessage(content=BROKEN_PROMPT)]).content
@@ -44,3 +57,24 @@ def run(llm):
         "broken": {"prompt": BROKEN_PROMPT, "output": broken_result},
         "yours": {"prompt": YOUR_PROMPT, "output": your_result},
     }
+
+def evaluate(llm, result):
+    output = result["yours"]["output"]
+    return evaluate_with_llm(llm, output, [
+        {
+            "name": "Destination & Duration",
+            "description": "Does the output name a specific city/destination and mention how many days?",
+        },
+        {
+            "name": "Daily Structure",
+            "description": "Is the itinerary organized by day with morning, afternoon, and evening activities?",
+        },
+        {
+            "name": "Actionability",
+            "description": "Could a real traveler follow this — are places, timings, and logistics concrete?",
+        },
+        {
+            "name": "Detail & Specificity",
+            "description": "Does it include specific landmark names, restaurant names, or estimated costs?",
+        },
+    ])

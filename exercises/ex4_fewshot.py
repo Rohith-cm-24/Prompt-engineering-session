@@ -49,6 +49,10 @@ EXERCISE_META = {
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
 from llm_config import HumanMessage
 
+# Ground-truth labels for the 5 test reviews
+_EXPECTED_LABELS = ["Neutral", "Negative", "Positive", "Negative", "Positive"]
+_VALID_LABELS = {"Positive", "Neutral", "Negative"}
+
 def run(llm):
     broken_outputs = []
     your_outputs = []
@@ -63,4 +67,47 @@ def run(llm):
         "broken": {"prompt": BROKEN_PROMPT, "output": broken_outputs},
         "yours": {"prompt": YOUR_PROMPT, "output": your_outputs},
         "multi_turn": True,
+    }
+
+def evaluate(llm, result):
+    outputs = result["yours"]["output"]
+    details = []
+    format_correct = 0
+    label_correct = 0
+
+    for i, item in enumerate(outputs):
+        raw = item["output"].strip()
+        # Extract the first word/line — few-shot should produce a single label
+        label = raw.split("\n")[0].split(":")[0].strip().strip(".,")
+        expected = _EXPECTED_LABELS[i] if i < len(_EXPECTED_LABELS) else None
+
+        is_valid_format = label in _VALID_LABELS
+        is_correct_label = is_valid_format and label == expected
+
+        if is_valid_format:
+            format_correct += 1
+        if is_correct_label:
+            label_correct += 1
+
+        details.append({
+            "input": item["input"][:60] + "…",
+            "output": raw[:40],
+            "extracted_label": label,
+            "expected": expected,
+            "format_ok": is_valid_format,
+            "correct": is_correct_label,
+        })
+
+    n = len(outputs)
+    format_score = round(format_correct / n * 100) if n else 0
+    accuracy_score = round(label_correct / n * 100) if n else 0
+    # Weight: 60% format (goal of the exercise) + 40% accuracy
+    overall = round(format_score * 0.6 + accuracy_score * 0.4)
+
+    return {
+        "type": "exact_match",
+        "overall": overall,
+        "format_score": format_score,
+        "accuracy_score": accuracy_score,
+        "details": details,
     }

@@ -323,31 +323,90 @@
     border-radius: 8px; line-height: 1.6;
   }
 
-  /* ── Signals check ── */
-  .signals-bar {
-    display: flex; flex-wrap: wrap; gap: 6px;
-    padding: 12px 18px; border-top: 1px solid var(--border);
+  /* ── Eval score card ── */
+  .eval-card {
+    border-top: 1px solid var(--border);
     background: var(--bg);
+    padding: 14px 18px;
   }
-  .signal-tag {
-    font-size: 11px; padding: 2px 8px; border-radius: 4px;
-    font-family: var(--font-mono);
-  }
-  .signal-tag.found { background: var(--good-bg); color: var(--good); }
-  .signal-tag.missing { background: var(--bad-bg); color: var(--bad); opacity: 0.6; }
 
-  .score-bar {
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px 18px; border-top: 1px solid var(--border);
-    background: rgba(74,222,128,0.04);
+  .eval-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
   }
-  .score-label { font-size: 12px; font-weight: 600; color: var(--muted2); }
-  .score-value { font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
-  .score-track {
-    flex: 1; height: 5px; background: var(--border);
+  .eval-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .eval-overall {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .eval-score-num {
+    font-family: var(--font-mono); font-size: 20px; font-weight: 700;
+  }
+  .eval-score-track {
+    width: 80px; height: 5px; background: var(--border);
     border-radius: 3px; overflow: hidden;
   }
-  .score-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .eval-score-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+
+  /* LLM judge criteria rows */
+  .eval-criterion {
+    margin-bottom: 10px;
+  }
+  .eval-criterion:last-child { margin-bottom: 0; }
+  .eval-criterion-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .eval-criterion-name {
+    font-size: 12px; font-weight: 500; color: var(--muted2);
+  }
+  .eval-criterion-score {
+    font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+  }
+  .eval-criterion-bar {
+    height: 3px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .eval-criterion-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+  .eval-criterion-reason {
+    font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4;
+  }
+
+  /* Exact match rows */
+  .eval-match-row {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 5px 0; border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .eval-match-row:last-child { border-bottom: none; }
+  .eval-match-icon { flex-shrink: 0; font-size: 12px; }
+  .eval-match-input { color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eval-match-labels { display: flex; gap: 4px; flex-shrink: 0; }
+  .eval-label-got { font-family: var(--font-mono); font-size: 11px; color: var(--muted2); }
+  .eval-label-expected { font-family: var(--font-mono); font-size: 11px; }
+
+  /* Deterministic checklist */
+  .eval-check-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 0; font-size: 12px;
+  }
+  .eval-check-icon { flex-shrink: 0; font-size: 12px; }
+  .eval-check-label { color: var(--muted2); }
+
+  /* Accuracy sub-scores */
+  .eval-sub-scores {
+    display: flex; gap: 12px; margin-bottom: 12px;
+  }
+  .eval-sub-score {
+    display: flex; flex-direction: column; align-items: center;
+    background: var(--surface2); border-radius: 8px; padding: 8px 12px;
+    flex: 1;
+  }
+  .eval-sub-score-num {
+    font-family: var(--font-mono); font-size: 16px; font-weight: 700;
+  }
+  .eval-sub-score-label { font-size: 10px; color: var(--muted); margin-top: 2px; text-align: center; }
 
   /* ── Diff highlight ── */
   .diff-indicator {
@@ -548,19 +607,153 @@ function renderSplit(meta, data) {
   const r = data.result;
   if (!r) return '';
 
-  const signals = meta.expected_signals || [];
-  const yourOutput = getOutputText(r.yours?.output);
-  const foundSignals = signals.filter(s => yourOutput.toLowerCase().includes(s.toLowerCase()));
-  const score = signals.length ? Math.round((foundSignals.length / signals.length) * 100) : null;
+  const evalData = r.eval || null;
 
   return `
   <div class="split">
-    ${renderPanel('Broken Prompt', 'bad', r.broken, signals, null)}
-    ${renderPanel('Your Prompt', 'good', r.yours, signals, {found: foundSignals, score, jsonValid: r.json_valid})}
+    ${renderPanel('Broken Prompt', 'bad', r.broken, null)}
+    ${renderPanel('Your Prompt', 'good', r.yours, evalData)}
   </div>`;
 }
 
-function renderPanel(label, type, side, signals, scoreInfo) {
+function scoreColor(pct) {
+  if (pct >= 80) return '#4ade80';
+  if (pct >= 55) return '#fbbf24';
+  return '#f87171';
+}
+
+function criterionColor(score) {
+  if (score >= 4) return '#4ade80';
+  if (score >= 3) return '#fbbf24';
+  return '#f87171';
+}
+
+function renderEvalCard(evalData) {
+  if (!evalData) return '';
+  if (evalData.error) {
+    return `<div class="eval-card"><div style="color:var(--bad);font-size:12px;">⚠ Eval error: ${escHtml(evalData.error)}</div></div>`;
+  }
+
+  const overall = evalData.overall ?? 0;
+  const color = scoreColor(overall);
+  const type = evalData.type;
+
+  let bodyHtml = '';
+
+  if (type === 'llm_judge' && evalData.criteria) {
+    bodyHtml = evalData.criteria.map(c => {
+      const pct = (c.score / 5) * 100;
+      const cc = criterionColor(c.score);
+      return `
+      <div class="eval-criterion">
+        <div class="eval-criterion-header">
+          <span class="eval-criterion-name">${escHtml(c.name)}</span>
+          <span class="eval-criterion-score" style="color:${cc}">${c.score}/5</span>
+        </div>
+        <div class="eval-criterion-bar">
+          <div class="eval-criterion-fill" style="width:${pct}%;background:${cc}"></div>
+        </div>
+        ${c.reason ? `<div class="eval-criterion-reason">${escHtml(c.reason)}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  else if (type === 'exact_match') {
+    const fs = evalData.format_score ?? 0;
+    const as = evalData.accuracy_score ?? 0;
+    bodyHtml += `
+    <div class="eval-sub-scores">
+      <div class="eval-sub-score">
+        <div class="eval-sub-score-num" style="color:${scoreColor(fs)}">${fs}%</div>
+        <div class="eval-sub-score-label">Format</div>
+      </div>
+      <div class="eval-sub-score">
+        <div class="eval-sub-score-num" style="color:${scoreColor(as)}">${as}%</div>
+        <div class="eval-sub-score-label">Accuracy</div>
+      </div>
+    </div>`;
+    if (evalData.details) {
+      bodyHtml += evalData.details.map(d => {
+        const icon = d.correct ? '✓' : (d.format_ok ? '~' : '✗');
+        const iconColor = d.correct ? 'var(--good)' : (d.format_ok ? 'var(--warn)' : 'var(--bad)');
+        return `
+        <div class="eval-match-row">
+          <span class="eval-match-icon" style="color:${iconColor}">${icon}</span>
+          <span class="eval-match-input">${escHtml(d.input)}</span>
+          <span class="eval-match-labels">
+            <span class="eval-label-got">${escHtml(d.extracted_label || '—')}</span>
+            ${!d.correct ? `<span class="eval-label-expected" style="color:var(--muted)">→ ${escHtml(d.expected || '')}</span>` : ''}
+          </span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  else if (type === 'deterministic') {
+    const checks = evalData.checks || {};
+    bodyHtml = Object.entries(checks).map(([label, passed]) => {
+      const icon = passed ? '✓' : '✗';
+      const color = passed ? 'var(--good)' : 'var(--bad)';
+      return `
+      <div class="eval-check-row">
+        <span class="eval-check-icon" style="color:${color}">${icon}</span>
+        <span class="eval-check-label">${escHtml(label)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  else if (type === 'hybrid') {
+    // Deterministic checks first
+    if (evalData.checks) {
+      bodyHtml += Object.entries(evalData.checks).map(([label, passed]) => {
+        const icon = passed ? '✓' : '✗';
+        const c = passed ? 'var(--good)' : 'var(--bad)';
+        return `
+        <div class="eval-check-row">
+          <span class="eval-check-icon" style="color:${c}">${icon}</span>
+          <span class="eval-check-label">${escHtml(label)}</span>
+        </div>`;
+      }).join('');
+      if (evalData.llm_criteria) {
+        bodyHtml += `<div style="height:1px;background:var(--border);margin:10px 0"></div>`;
+      }
+    }
+    // LLM criteria rows
+    if (evalData.llm_criteria) {
+      bodyHtml += evalData.llm_criteria.map(c => {
+        const pct = (c.score / 5) * 100;
+        const cc = criterionColor(c.score);
+        return `
+        <div class="eval-criterion">
+          <div class="eval-criterion-header">
+            <span class="eval-criterion-name">${escHtml(c.name)}</span>
+            <span class="eval-criterion-score" style="color:${cc}">${c.score}/5</span>
+          </div>
+          <div class="eval-criterion-bar">
+            <div class="eval-criterion-fill" style="width:${pct}%;background:${cc}"></div>
+          </div>
+          ${c.reason ? `<div class="eval-criterion-reason">${escHtml(c.reason)}</div>` : ''}
+        </div>`;
+      }).join('');
+    }
+  }
+
+  return `
+  <div class="eval-card">
+    <div class="eval-header">
+      <div class="eval-title">Evaluation</div>
+      <div class="eval-overall">
+        <div class="eval-score-num" style="color:${color}">${overall}%</div>
+        <div class="eval-score-track">
+          <div class="eval-score-fill" style="width:${overall}%;background:${color}"></div>
+        </div>
+      </div>
+    </div>
+    ${bodyHtml}
+  </div>`;
+}
+
+function renderPanel(label, type, side, evalData) {
   const isMulti = Array.isArray(side?.output);
   const promptText = side?.prompt || '';
 
@@ -577,32 +770,6 @@ function renderPanel(label, type, side, signals, scoreInfo) {
     outputHtml = `<div class="single-output">${escHtml(side?.output || '')}</div>`;
   }
 
-  let footerHtml = '';
-  if (scoreInfo && scoreInfo.score !== null && type === 'good') {
-    const pct = scoreInfo.score;
-    const color = pct >= 80 ? '#4ade80' : pct >= 50 ? '#fbbf24' : '#f87171';
-    footerHtml += `
-    <div class="score-bar">
-      <div class="score-label">Signals</div>
-      <div class="score-value" style="color:${color}">${pct}%</div>
-      <div class="score-track"><div class="score-fill" style="width:${pct}%;background:${color}"></div></div>
-    </div>
-    <div class="signals-bar">
-      ${signals.map(s => {
-        const found = scoreInfo.found.some(f => f.toLowerCase() === s.toLowerCase());
-        return `<span class="signal-tag ${found ? 'found' : 'missing'}">${found ? '✓' : '✗'} ${escHtml(s)}</span>`;
-      }).join('')}
-    </div>`;
-  }
-
-  if (scoreInfo?.jsonValid !== undefined && type === 'good') {
-    const validClass = scoreInfo.jsonValid ? 'valid' : 'invalid';
-    const validText = scoreInfo.jsonValid ? '✓ Valid JSON' : '✗ Invalid JSON';
-    footerHtml = `<div style="padding:10px 18px;border-top:1px solid var(--border);background:var(--bg)">
-      <span class="json-badge ${validClass}">${validText}</span>
-    </div>` + footerHtml;
-  }
-
   const promptId = `prompt-${type}-${Math.random().toString(36).slice(2)}`;
 
   return `
@@ -616,7 +783,7 @@ function renderPanel(label, type, side, signals, scoreInfo) {
       <div class="prompt-code" id="${promptId}">${escHtml(promptText)}</div>
     </div>
     <div class="output-section">${outputHtml}</div>
-    ${footerHtml}
+    ${type === 'good' ? renderEvalCard(evalData) : ''}
   </div>`;
 }
 

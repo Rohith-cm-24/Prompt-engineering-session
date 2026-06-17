@@ -60,6 +60,14 @@ def run_exercise(ex_id: int):
         # Reload module fresh (picks up any edits)
         mod = load_exercise_module(f)
         result = mod.run(llm)
+
+        # Run exercise-specific evaluator if defined
+        if hasattr(mod, "evaluate"):
+            try:
+                result["eval"] = mod.evaluate(llm, result)
+            except Exception as eval_err:
+                result["eval"] = {"error": str(eval_err), "type": "error"}
+
         results_cache[ex_id] = {
             "status": "done",
             "meta": mod.EXERCISE_META,

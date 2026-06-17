@@ -47,7 +47,7 @@ EXERCISE_META = {
 }
 
 # ── DO NOT EDIT BELOW THIS LINE ─────────────────────────────────────────────
-from llm_config import HumanMessage
+from llm_config import HumanMessage, evaluate_with_llm
 
 def run(llm):
     broken_result = llm.invoke([HumanMessage(content=BROKEN_PROMPT)]).content
@@ -56,3 +56,24 @@ def run(llm):
         "broken": {"prompt": BROKEN_PROMPT, "output": broken_result},
         "yours": {"prompt": YOUR_PROMPT, "output": your_result},
     }
+
+def evaluate(llm, result):
+    output = result["yours"]["output"]
+    return evaluate_with_llm(llm, output, [
+        {
+            "name": "Personalization",
+            "description": "Does the output address Priya by name or reference her personal travel history?",
+        },
+        {
+            "name": "Context Usage",
+            "description": "Does it incorporate her profile data — budget, offbeat preference, and past trips?",
+        },
+        {
+            "name": "Dietary Respect",
+            "description": "Are all recommendations vegetarian-friendly with no meat suggestions?",
+        },
+        {
+            "name": "Avoids Generic Advice",
+            "description": "Does it avoid crowded tourist hotspots and long bus rides she explicitly dislikes?",
+        },
+    ])
