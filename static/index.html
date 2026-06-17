@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TripCraft — Prompt Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1e28;
+    --border: #242836;
+    --border2: #2e3447;
+    --text: #e8eaf0;
+    --muted: #6b7394;
+    --muted2: #8892b0;
+    --accent: #64b5f6;
+    --accent-glow: rgba(100,181,246,0.15);
+    --bad: #f87171;
+    --bad-bg: rgba(248,113,113,0.08);
+    --bad-border: rgba(248,113,113,0.25);
+    --good: #4ade80;
+    --good-bg: rgba(74,222,128,0.08);
+    --good-border: rgba(74,222,128,0.25);
+    --warn: #fb923c;
+    --gold: #fbbf24;
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* ── Layout ── */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 280px; min-width: 280px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 4px;
+  }
+
+  .logo-mark {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, #1a6ef5, #60b0f4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+
+  .logo-text {
+    font-family: var(--font-display);
+    font-size: 18px; font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+
+  .logo-sub {
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 1.5px; text-transform: uppercase;
+    margin-left: 42px;
+  }
+
+  .sidebar-actions {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .btn-run-all {
+    width: 100%; padding: 9px 16px;
+    background: var(--accent); color: #0d1117;
+    border: none; border-radius: 8px;
+    font-family: var(--font-body); font-size: 13px; font-weight: 600;
+    cursor: pointer; letter-spacing: 0.3px;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-run-all:hover { opacity: 0.88; }
+  .btn-run-all:active { transform: scale(0.98); }
+  .btn-run-all:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .nav { flex: 1; overflow-y: auto; padding: 10px 10px; }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: 8px;
+    cursor: pointer; margin-bottom: 2px;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+  }
+  .nav-item:hover { background: var(--surface2); }
+  .nav-item.active { background: var(--surface2); border-color: var(--border2); }
+
+  .nav-num {
+    width: 26px; height: 26px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    background: var(--surface2); color: var(--muted2);
+    flex-shrink: 0; border: 1px solid var(--border);
+  }
+  .nav-item.active .nav-num { background: var(--accent-glow); color: var(--accent); border-color: var(--accent); }
+  .nav-item.status-done .nav-num { background: var(--good-bg); color: var(--good); border-color: var(--good-border); }
+  .nav-item.status-error .nav-num { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-border); }
+  .nav-item.status-running .nav-num { background: rgba(251,191,36,0.1); color: var(--gold); border-color: rgba(251,191,36,0.3); }
+
+  .nav-label { flex: 1; min-width: 0; }
+  .nav-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-concept { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .nav-status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--border2); flex-shrink: 0;
+  }
+  .status-done .nav-status-dot { background: var(--good); }
+  .status-error .nav-status-dot { background: var(--bad); }
+  .status-running .nav-status-dot { background: var(--gold); animation: pulse 1s infinite; }
+  .status-stale .nav-status-dot { background: var(--warn); }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .sidebar-footer {
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--muted);
+    text-align: center;
+  }
+
+  /* ── Main panel ── */
+  .main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+  /* ── Empty state ── */
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px; padding: 60px;
+    opacity: 0.5;
+  }
+  .empty-icon { font-size: 48px; }
+  .empty-title { font-family: var(--font-display); font-size: 22px; font-weight: 600; }
+  .empty-sub { font-size: 14px; color: var(--muted); text-align: center; max-width: 320px; line-height: 1.6; }
+
+  /* ── Exercise view ── */
+  .exercise-view { flex: 1; padding: 32px 40px; }
+
+  .ex-header { margin-bottom: 28px; }
+  .ex-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--accent-glow); border: 1px solid var(--accent);
+    color: var(--accent); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1.5px;
+    padding: 4px 10px; border-radius: 20px; margin-bottom: 12px;
+  }
+  .ex-badge.capstone { background: rgba(251,191,36,0.1); border-color: var(--gold); color: var(--gold); }
+
+  .ex-title {
+    font-family: var(--font-display);
+    font-size: 32px; font-weight: 700;
+    letter-spacing: -0.5px; line-height: 1.2;
+    color: var(--text); margin-bottom: 8px;
+  }
+  .ex-story { font-size: 15px; color: var(--muted2); line-height: 1.6; max-width: 760px; }
+
+  .ex-hint {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: rgba(100,181,246,0.06); border: 1px solid rgba(100,181,246,0.2);
+    border-radius: 10px; padding: 12px 16px; margin-top: 16px;
+    font-size: 13px; color: var(--muted2); line-height: 1.5; max-width: 760px;
+  }
+  .hint-icon { flex-shrink: 0; font-size: 15px; margin-top: 1px; }
+
+  /* ── Run button ── */
+  .run-bar { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+
+  .btn-run {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 22px;
+    background: var(--accent); color: #0d1117;
+    border: none; border-radius: 8px;
+    font-family: var(--font-body); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-run:hover { opacity: 0.88; }
+  .btn-run:active { transform: scale(0.98); }
+  .btn-run:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .run-meta { font-size: 12px; color: var(--muted); }
+
+  /* ── Split view ── */
+  .split {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 20px; margin-top: 8px;
+  }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+  }
+
+  .panel-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1.2px;
+  }
+  .panel-label.bad { color: var(--bad); }
+  .panel-label.good { color: var(--good); }
+
+  .panel-label::before {
+    content: ''; width: 8px; height: 8px; border-radius: 50%;
+  }
+  .panel-label.bad::before { background: var(--bad); }
+  .panel-label.good::before { background: var(--good); }
+
+  .panel-copy {
+    font-size: 11px; color: var(--muted);
+    background: none; border: none; cursor: pointer;
+    padding: 4px 8px; border-radius: 5px;
+    font-family: var(--font-body);
+    transition: background 0.15s, color 0.15s;
+  }
+  .panel-copy:hover { background: var(--surface2); color: var(--text); }
+
+  /* ── Prompt section ── */
+  .prompt-section {
+    padding: 14px 18px; background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .prompt-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+  }
+  .prompt-code {
+    font-family: var(--font-mono); font-size: 12px;
+    color: var(--muted2); line-height: 1.6;
+    white-space: pre-wrap; word-break: break-word;
+    max-height: 140px; overflow-y: auto;
+  }
+  .prompt-code .str { color: #a5d6a7; }
+  .prompt-code .kw { color: #90caf9; }
+
+  /* ── Output section ── */
+  .output-section { padding: 18px; flex: 1; overflow-y: auto; min-height: 200px; }
+
+  /* Multi-turn outputs */
+  .turn-list { display: flex; flex-direction: column; gap: 14px; }
+  .turn-item { background: var(--surface2); border-radius: 10px; overflow: hidden; }
+  .turn-input {
+    padding: 8px 14px; background: var(--bg);
+    font-size: 12px; color: var(--muted); font-family: var(--font-mono);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .turn-input::before { content: '›'; color: var(--accent); font-size: 14px; }
+  .turn-output { padding: 12px 14px; font-size: 13.5px; line-height: 1.65; color: var(--text); white-space: pre-wrap; word-break: break-word; }
+
+  /* Single output */
+  .single-output {
+    font-size: 14px; line-height: 1.7; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* JSON valid badge */
+  .json-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; padding: 3px 8px;
+    border-radius: 5px; margin-bottom: 10px;
+  }
+  .json-badge.valid { background: var(--good-bg); color: var(--good); border: 1px solid var(--good-border); }
+  .json-badge.invalid { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-border); }
+
+  /* ── Loading state ── */
+  .loading-state {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 14px; padding: 40px 20px;
+    min-height: 200px;
+  }
+  .spinner {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 13px; color: var(--muted); }
+
+  /* ── Idle state ── */
+  .idle-state {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 200px; padding: 40px;
+    font-size: 13px; color: var(--muted); text-align: center;
+  }
+
+  /* ── Error state ── */
+  .error-state {
+    padding: 20px;
+    font-family: var(--font-mono); font-size: 12px;
+    color: var(--bad); background: var(--bad-bg);
+    border-radius: 8px; line-height: 1.6;
+  }
+
+  /* ── Signals check ── */
+  .signals-bar {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .signal-tag {
+    font-size: 11px; padding: 2px 8px; border-radius: 4px;
+    font-family: var(--font-mono);
+  }
+  .signal-tag.found { background: var(--good-bg); color: var(--good); }
+  .signal-tag.missing { background: var(--bad-bg); color: var(--bad); opacity: 0.6; }
+
+  .score-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-top: 1px solid var(--border);
+    background: rgba(74,222,128,0.04);
+  }
+  .score-label { font-size: 12px; font-weight: 600; color: var(--muted2); }
+  .score-value { font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
+  .score-track {
+    flex: 1; height: 5px; background: var(--border);
+    border-radius: 3px; overflow: hidden;
+  }
+  .score-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+
+  /* ── Diff highlight ── */
+  .diff-indicator {
+    padding: 8px 18px; border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  /* ── Stale banner ── */
+  .stale-banner {
+    background: rgba(251,163,60,0.08); border: 1px solid rgba(251,163,60,0.25);
+    border-radius: 8px; padding: 10px 14px;
+    font-size: 13px; color: var(--warn);
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-mark">✈</div>
+        <div class="logo-text">TripCraft</div>
+      </div>
+      <div class="logo-sub">Prompt Engineering Lab</div>
+    </div>
+    <div class="sidebar-actions">
+      <button class="btn-run-all" onclick="runAll()" id="runAllBtn">⚡ Run All Exercises</button>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidebar-footer" id="footerStatus">Edit prompts in exercises/*.py</div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main" id="main">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">✈️</div>
+      <div class="empty-title">Select an exercise</div>
+      <div class="empty-sub">Choose an exercise from the sidebar, edit the prompt in your code editor, and hit Run to see the before/after results.</div>
+    </div>
+  </main>
+
+</div>
+
+<script>
+const API = '';
+let exercises = [];
+let activeId = null;
+let pollTimers = {};
+
+// ── Boot ────────────────────────────────────────────────────────────────────
+async function boot() {
+  await fetchExercises();
+  setInterval(fetchExercises, 4000); // Poll for stale status
+}
+
+async function fetchExercises() {
+  try {
+    const res = await fetch(`${API}/api/exercises`);
+    exercises = await res.json();
+    renderNav();
+    if (activeId) refreshActiveView();
+  } catch(e) { console.warn('Could not reach server', e); }
+}
+
+// ── Nav ─────────────────────────────────────────────────────────────────────
+function renderNav() {
+  const nav = document.getElementById('nav');
+  const doneCount = exercises.filter(e => e.status === 'done').length;
+  document.getElementById('footerStatus').textContent =
+    `${doneCount} / ${exercises.length} exercises completed`;
+
+  nav.innerHTML = exercises.map(ex => {
+    const m = ex.meta;
+    const cls = `nav-item status-${ex.status} ${activeId === m.id ? 'active' : ''}`;
+    return `
+    <div class="${cls}" onclick="selectExercise(${m.id})">
+      <div class="nav-num">${m.id}</div>
+      <div class="nav-label">
+        <div class="nav-title">${m.title}</div>
+        <div class="nav-concept">${m.concept}</div>
+      </div>
+      <div class="nav-status-dot"></div>
+    </div>`;
+  }).join('');
+}
+
+// ── Select exercise ──────────────────────────────────────────────────────────
+function selectExercise(id) {
+  activeId = id;
+  renderNav();
+  refreshActiveView();
+}
+
+async function refreshActiveView() {
+  const ex = exercises.find(e => e.meta.id === activeId);
+  if (!ex) return;
+
+  const res = await fetch(`${API}/api/result/${activeId}`);
+  const data = await res.json();
+  renderExercise(ex.meta, data);
+}
+
+// ── Run ──────────────────────────────────────────────────────────────────────
+async function runExercise(id) {
+  await fetch(`${API}/api/run/${id}`, { method: 'POST' });
+  pollResult(id);
+}
+
+function pollResult(id) {
+  if (pollTimers[id]) clearInterval(pollTimers[id]);
+  pollTimers[id] = setInterval(async () => {
+    const res = await fetch(`${API}/api/result/${id}`);
+    const data = await res.json();
+    // Update exercise list status
+    const ex = exercises.find(e => e.meta.id === id);
+    if (ex) ex.status = data.status;
+    renderNav();
+    if (activeId === id) renderExercise(ex ? ex.meta : {id}, data);
+    if (data.status === 'done' || data.status === 'error') {
+      clearInterval(pollTimers[id]);
+    }
+  }, 800);
+}
+
+async function runAll() {
+  document.getElementById('runAllBtn').disabled = true;
+  await fetch(`${API}/api/run-all`, { method: 'POST' });
+  // Poll everything
+  exercises.forEach(ex => pollResult(ex.meta.id));
+  setTimeout(() => document.getElementById('runAllBtn').disabled = false, 3000);
+}
+
+// ── Render exercise view ─────────────────────────────────────────────────────
+function renderExercise(meta, data) {
+  const main = document.getElementById('main');
+  document.getElementById('emptyState')?.remove();
+
+  const status = data.status || 'idle';
+  const isCapstone = meta.is_capstone;
+
+  let content = `
+  <div class="exercise-view">
+    <div class="ex-header">
+      <div class="ex-badge ${isCapstone ? 'capstone' : ''}">
+        ${isCapstone ? '⭐ Capstone' : `Exercise ${meta.id}`}
+      </div>
+      <div class="ex-title">${meta.title}</div>
+      <div class="ex-story">${meta.story || ''}</div>
+      ${meta.hint ? `
+      <div class="ex-hint">
+        <span class="hint-icon">💡</span>
+        <span>${meta.hint}</span>
+      </div>` : ''}
+    </div>
+
+    ${status === 'stale' ? `
+    <div class="stale-banner">
+      📝 File saved — results may be outdated. Hit Run to re-evaluate.
+    </div>` : ''}
+
+    <div class="run-bar">
+      <button class="btn-run" onclick="runExercise(${meta.id})" ${status==='running' ? 'disabled' : ''}>
+        ${status === 'running' ? '⏳ Running…' : '▶ Run Exercise'}
+      </button>
+      ${status === 'done' ? `<span class="run-meta">Last run: just now</span>` : ''}
+    </div>
+
+    ${renderSplit(meta, data)}
+  </div>`;
+
+  main.innerHTML = content;
+}
+
+function renderSplit(meta, data) {
+  if (!data || data.status === 'idle') {
+    return `
+    <div class="split">
+      ${renderPanelIdle('Broken Prompt', 'bad')}
+      ${renderPanelIdle('Your Prompt', 'good')}
+    </div>`;
+  }
+  if (data.status === 'running') {
+    return `
+    <div class="split">
+      ${renderPanelLoading('Broken Prompt', 'bad')}
+      ${renderPanelLoading('Your Prompt', 'good')}
+    </div>`;
+  }
+  if (data.status === 'error') {
+    return `<div class="error-state">⚠ Error: ${escHtml(data.error)}</div>`;
+  }
+
+  const r = data.result;
+  if (!r) return '';
+
+  const signals = meta.expected_signals || [];
+  const yourOutput = getOutputText(r.yours?.output);
+  const foundSignals = signals.filter(s => yourOutput.toLowerCase().includes(s.toLowerCase()));
+  const score = signals.length ? Math.round((foundSignals.length / signals.length) * 100) : null;
+
+  return `
+  <div class="split">
+    ${renderPanel('Broken Prompt', 'bad', r.broken, signals, null)}
+    ${renderPanel('Your Prompt', 'good', r.yours, signals, {found: foundSignals, score, jsonValid: r.json_valid})}
+  </div>`;
+}
+
+function renderPanel(label, type, side, signals, scoreInfo) {
+  const isMulti = Array.isArray(side?.output);
+  const promptText = side?.prompt || '';
+
+  let outputHtml = '';
+  if (isMulti) {
+    outputHtml = `<div class="turn-list">` +
+      side.output.map(t => `
+      <div class="turn-item">
+        <div class="turn-input">${escHtml(t.input)}</div>
+        <div class="turn-output">${escHtml(t.output)}</div>
+      </div>`).join('') +
+      `</div>`;
+  } else {
+    outputHtml = `<div class="single-output">${escHtml(side?.output || '')}</div>`;
+  }
+
+  let footerHtml = '';
+  if (scoreInfo && scoreInfo.score !== null && type === 'good') {
+    const pct = scoreInfo.score;
+    const color = pct >= 80 ? '#4ade80' : pct >= 50 ? '#fbbf24' : '#f87171';
+    footerHtml += `
+    <div class="score-bar">
+      <div class="score-label">Signals</div>
+      <div class="score-value" style="color:${color}">${pct}%</div>
+      <div class="score-track"><div class="score-fill" style="width:${pct}%;background:${color}"></div></div>
+    </div>
+    <div class="signals-bar">
+      ${signals.map(s => {
+        const found = scoreInfo.found.some(f => f.toLowerCase() === s.toLowerCase());
+        return `<span class="signal-tag ${found ? 'found' : 'missing'}">${found ? '✓' : '✗'} ${escHtml(s)}</span>`;
+      }).join('')}
+    </div>`;
+  }
+
+  if (scoreInfo?.jsonValid !== undefined && type === 'good') {
+    const validClass = scoreInfo.jsonValid ? 'valid' : 'invalid';
+    const validText = scoreInfo.jsonValid ? '✓ Valid JSON' : '✗ Invalid JSON';
+    footerHtml = `<div style="padding:10px 18px;border-top:1px solid var(--border);background:var(--bg)">
+      <span class="json-badge ${validClass}">${validText}</span>
+    </div>` + footerHtml;
+  }
+
+  const promptId = `prompt-${type}-${Math.random().toString(36).slice(2)}`;
+
+  return `
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-label ${type}">${label}</div>
+      <button class="panel-copy" onclick="copyText('${promptId}')">Copy prompt</button>
+    </div>
+    <div class="prompt-section">
+      <div class="prompt-label">Prompt</div>
+      <div class="prompt-code" id="${promptId}">${escHtml(promptText)}</div>
+    </div>
+    <div class="output-section">${outputHtml}</div>
+    ${footerHtml}
+  </div>`;
+}
+
+function renderPanelIdle(label, type) {
+  return `
+  <div class="panel">
+    <div class="panel-header"><div class="panel-label ${type}">${label}</div></div>
+    <div class="output-section">
+      <div class="idle-state">Hit ▶ Run to see output</div>
+    </div>
+  </div>`;
+}
+
+function renderPanelLoading(label, type) {
+  return `
+  <div class="panel">
+    <div class="panel-header"><div class="panel-label ${type}">${label}</div></div>
+    <div class="output-section">
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <div class="loading-text">Calling LLM…</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function getOutputText(output) {
+  if (!output) return '';
+  if (typeof output === 'string') return output;
+  if (Array.isArray(output)) return output.map(t => t.output || '').join(' ');
+  return JSON.stringify(output);
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function copyText(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent).then(() => {
+    const btn = el.closest('.panel')?.querySelector('.panel-copy');
+    if (btn) { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Copy prompt', 1500); }
+  });
+}
+
+boot();
+</script>
+</body>
+</html>

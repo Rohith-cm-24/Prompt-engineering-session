@@ -1,0 +1,2323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prompt Engineering: Communicating with AI</title>
+  <style>
+    /* ============================================================
+   RESET & BASE
+   ============================================================ */
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --white: #FFFFFF;
+      --black: #000000;
+      --accent: #0071E3;
+      --accent-light: #E8F0FE;
+      --gray-50: #F5F5F7;
+      --gray-100: #E8E8ED;
+      --gray-200: #D2D2D7;
+      --gray-400: #86868B;
+      --gray-600: #6E6E73;
+      --gray-800: #1D1D1F;
+      --font-stack: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+      --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+      --slide-transition: 0.5s;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-stack);
+      background: var(--white);
+      color: var(--black);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ============================================================
+   SLIDE CONTAINER
+   ============================================================ */
+    .deck {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(40px);
+      transition: opacity var(--slide-transition) ease, transform var(--slide-transition) ease, visibility 0s var(--slide-transition);
+      padding: 60px 80px 80px;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0);
+      transition: opacity var(--slide-transition) ease, transform var(--slide-transition) ease, visibility 0s 0s;
+    }
+
+    .slide.exit-left {
+      opacity: 0;
+      transform: translateX(-40px);
+    }
+
+    /* ============================================================
+   SLIDE HEADER
+   ============================================================ */
+    .slide-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 40px;
+      min-height: 48px;
+      flex-shrink: 0;
+    }
+
+    .section-label {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--accent);
+    }
+
+    .slide-title {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.5px;
+      color: var(--gray-800);
+    }
+
+    .slide-title.large {
+      font-size: 64px;
+    }
+
+    .slide-subtitle {
+      font-size: 26px;
+      font-weight: 400;
+      color: var(--gray-600);
+      margin-top: 12px;
+      line-height: 1.4;
+    }
+
+    /* ============================================================
+   CONTENT AREA
+   ============================================================ */
+    .content {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .content.top {
+      justify-content: flex-start;
+    }
+
+    .content-body {
+      font-size: 26px;
+      line-height: 1.6;
+      color: var(--gray-800);
+    }
+
+    .content-body p {
+      margin-bottom: 20px;
+    }
+
+    .content-body strong {
+      font-weight: 600;
+    }
+
+    /* ============================================================
+   TITLE SLIDE SPECIAL
+   ============================================================ */
+    .title-slide {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .title-slide .slide-title {
+      font-size: 64px;
+      margin-bottom: 16px;
+    }
+
+    .title-slide .slide-subtitle {
+      font-size: 28px;
+      margin-bottom: 32px;
+    }
+
+    .title-slide .date {
+      font-size: 20px;
+      color: var(--gray-400);
+    }
+
+    /* ============================================================
+   BULLET LISTS
+   ============================================================ */
+    ul.points,
+    ol.points {
+      list-style: none;
+      padding: 0;
+      font-size: 26px;
+      line-height: 1.5;
+    }
+
+    ul.points li,
+    ol.points li {
+      padding: 12px 0 12px 32px;
+      position: relative;
+      color: var(--gray-800);
+    }
+
+    ul.points li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 22px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    ol.points {
+      counter-reset: item;
+    }
+
+    ol.points li {
+      counter-increment: item;
+    }
+
+    ol.points li::before {
+      content: counter(item) '.';
+      position: absolute;
+      left: 0;
+      top: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      width: auto;
+      height: auto;
+      border-radius: 0;
+      background: none;
+    }
+
+    /* Progressive disclosure — set first opacity to 0.15 to re-enable */
+    .reveal-item {
+      opacity: 1;
+      transition: opacity 0.4s ease;
+    }
+
+    .reveal-item.revealed {
+      opacity: 1;
+    }
+
+    /* ============================================================
+   CODE BLOCKS
+   ============================================================ */
+    .code-block {
+      background: var(--gray-50);
+      border-radius: 12px;
+      padding: 24px 28px;
+      font-family: var(--mono);
+      font-size: 18px;
+      line-height: 1.65;
+      overflow-x: auto;
+      margin: 20px 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid var(--gray-100);
+    }
+
+    .code-block .kw {
+      color: #AF52DE;
+    }
+
+    .code-block .str {
+      color: #248F4E;
+    }
+
+    .code-block .cmt {
+      color: var(--gray-400);
+      font-style: italic;
+    }
+
+    .code-block .label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    code {
+      font-family: var(--mono);
+      background: var(--gray-50);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.9em;
+    }
+
+    /* ============================================================
+   TWO-COLUMN LAYOUTS
+   ============================================================ */
+    .columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      margin: 20px 0;
+    }
+
+    .columns.three {
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 32px;
+    }
+
+    .column-card {
+      background: var(--gray-50);
+      border-radius: 16px;
+      padding: 32px;
+    }
+
+    .column-card h3 {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--gray-800);
+    }
+
+    .column-card p,
+    .column-card li {
+      font-size: 22px;
+      line-height: 1.5;
+      color: var(--gray-600);
+    }
+
+    .column-card ul {
+      list-style: disc;
+      padding-left: 24px;
+    }
+
+    .column-card ul li {
+      padding: 4px 0;
+    }
+
+    .column-card.accent-border {
+      border-left: 4px solid var(--accent);
+    }
+
+    /* ============================================================
+   CALLOUT BOXES
+   ============================================================ */
+    .callout {
+      background: var(--gray-50);
+      border-radius: 12px;
+      padding: 24px 28px;
+      margin: 24px 0;
+      font-size: 24px;
+      line-height: 1.5;
+    }
+
+    .callout.accent {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-light);
+    }
+
+    .callout.takeaway {
+      background: var(--gray-50);
+      border-left: 4px solid var(--accent);
+      position: relative;
+    }
+
+    .callout.takeaway::before {
+      content: 'Key Takeaway';
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    /* ============================================================
+   HANDS-ON EXERCISE SLIDES
+   ============================================================ */
+    .slide.hands-on {
+      border-left: 6px solid var(--accent);
+    }
+
+    .hands-on-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: var(--white);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      padding: 6px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    /* ============================================================
+   TABLE OF CONTENTS
+   ============================================================ */
+    .toc-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .toc-list li {
+      padding: 0;
+    }
+
+    .toc-list a {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 20px;
+      text-decoration: none;
+      color: var(--gray-800);
+      font-size: 24px;
+      font-weight: 500;
+      border-radius: 12px;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .toc-list a:hover {
+      background: var(--gray-50);
+      color: var(--accent);
+    }
+
+    .toc-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: var(--white);
+      font-size: 15px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+   STORY CARD
+   ============================================================ */
+    .story-card {
+      background: linear-gradient(135deg, #F5F5F7 0%, #E8F0FE 100%);
+      border-radius: 20px;
+      padding: 40px 44px;
+      margin: 16px 0;
+      border: 1px solid var(--gray-200);
+    }
+
+    .story-card h3 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      color: var(--accent);
+    }
+
+    .story-card p {
+      font-size: 24px;
+      line-height: 1.6;
+      color: var(--gray-800);
+    }
+
+    /* ============================================================
+   VISUAL METAPHOR / COMPARISON
+   ============================================================ */
+    .comparison {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 24px;
+      align-items: stretch;
+      margin: 24px 0;
+    }
+
+    .comparison-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      color: var(--accent);
+      padding: 0 8px;
+    }
+
+    .bad-example {
+      border: 2px solid #FF3B30;
+      border-radius: 16px;
+      padding: 28px;
+      background: #FFF5F5;
+    }
+
+    .bad-example h4 {
+      color: #FF3B30;
+      font-size: 18px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .good-example {
+      border: 2px solid #34C759;
+      border-radius: 16px;
+      padding: 28px;
+      background: #F0FFF4;
+    }
+
+    .good-example h4 {
+      color: #34C759;
+      font-size: 18px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* ============================================================
+   ANALOGY BOX
+   ============================================================ */
+    .analogy {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      background: var(--gray-50);
+      border-radius: 16px;
+      padding: 32px;
+      margin: 24px 0;
+      font-size: 26px;
+      line-height: 1.5;
+    }
+
+    .analogy-icon {
+      font-size: 48px;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+   PROGRESS BAR & SLIDE COUNTER
+   ============================================================ */
+    .progress-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: var(--accent);
+      transition: width 0.4s ease;
+      z-index: 100;
+    }
+
+    .slide-counter {
+      position: fixed;
+      bottom: 16px;
+      right: 24px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--gray-400);
+      z-index: 100;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ============================================================
+   KEYBOARD HELP MODAL
+   ============================================================ */
+    .help-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0s 0.3s;
+    }
+
+    .help-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.3s ease, visibility 0s 0s;
+    }
+
+    .help-card {
+      background: var(--white);
+      border-radius: 20px;
+      padding: 40px 48px;
+      max-width: 480px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+
+    .help-card h3 {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 24px;
+    }
+
+    .help-card table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .help-card td {
+      padding: 10px 0;
+      font-size: 20px;
+      color: var(--gray-800);
+    }
+
+    .help-card td:first-child {
+      font-weight: 600;
+      width: 120px;
+    }
+
+    kbd {
+      display: inline-block;
+      background: var(--gray-50);
+      border: 1px solid var(--gray-200);
+      border-radius: 6px;
+      padding: 2px 10px;
+      font-family: var(--mono);
+      font-size: 16px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    }
+
+    /* ============================================================
+   SECTION DIVIDER SLIDES
+   ============================================================ */
+    .slide.section-divider {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .section-number {
+      font-size: 120px;
+      font-weight: 800;
+      color: var(--gray-100);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .section-divider .slide-title {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    .section-divider .slide-subtitle {
+      font-size: 24px;
+    }
+
+    /* ============================================================
+   MISC UTILITIES
+   ============================================================ */
+    .mt-8 {
+      margin-top: 8px;
+    }
+
+    .mt-16 {
+      margin-top: 16px;
+    }
+
+    .mt-24 {
+      margin-top: 24px;
+    }
+
+    .mt-32 {
+      margin-top: 32px;
+    }
+
+    .mb-16 {
+      margin-bottom: 16px;
+    }
+
+    .mb-24 {
+      margin-bottom: 24px;
+    }
+
+    .text-center {
+      text-align: center;
+    }
+
+    .text-accent {
+      color: var(--accent);
+    }
+
+    .text-gray {
+      color: var(--gray-600);
+    }
+
+    .text-sm {
+      font-size: 20px;
+    }
+
+    .text-lg {
+      font-size: 30px;
+    }
+
+    .font-semibold {
+      font-weight: 600;
+    }
+
+    .flex-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+    }
+
+    .highlight {
+      background: linear-gradient(120deg, var(--accent-light) 0%, var(--accent-light) 100%);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .tag {
+      display: inline-block;
+      background: var(--accent);
+      color: var(--white);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-right: 8px;
+    }
+
+    .tag.green {
+      background: #34C759;
+    }
+
+    .tag.red {
+      background: #FF3B30;
+    }
+
+    .tag.orange {
+      background: #FF9500;
+    }
+
+    .small-text {
+      font-size: 18px;
+      color: var(--gray-400);
+      margin-top: 12px;
+    }
+
+    /* ============================================================
+   RESPONSIVE TWEAKS
+   ============================================================ */
+    @media (max-width: 1200px) {
+      .slide {
+        padding: 40px 48px 60px;
+      }
+
+      .slide-title {
+        font-size: 42px;
+      }
+
+      .slide-title.large {
+        font-size: 52px;
+      }
+
+      .content-body,
+      ul.points li,
+      ol.points li {
+        font-size: 22px;
+      }
+
+      .columns {
+        gap: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="deck" id="deck">
+
+    <!-- ============================================================
+     SLIDE 1 — TITLE
+     ============================================================ -->
+    <div class="slide title-slide active" data-section="intro">
+      <div class="content">
+        <p class="section-label mb-16">Fresher's Training</p>
+        <h1 class="slide-title large">Prompt Engineering</h1>
+        <p class="slide-subtitle">How to communicate with AI?</p>
+        <p class="date mt-32">18 June 2026</p>
+      </div>
+    </div>
+    <!-- Speaker note: Welcome everyone. Today we'll learn how to communicate effectively with large language models. This is a hands-on session — you'll be writing real prompts throughout. -->
+
+    <!-- ============================================================
+     SLIDE 2 — AGENDA / TABLE OF CONTENTS
+     ============================================================ -->
+    <div class="slide" data-section="intro">
+      <div class="slide-header">
+        <h2 class="slide-title">Agenda</h2>
+      </div>
+      <div class="content top">
+        <ul class="toc-list" id="toc">
+          <li><a href="#" onclick="goToSlide(2); return false;"><span class="toc-num">1</span> The TripCraft Story</a>
+          </li>
+          <li><a href="#" onclick="goToSlide(3); return false;"><span class="toc-num">2</span> What is Prompt
+              Engineering?</a></li>
+          <li><a href="#" onclick="goToSlide(8); return false;"><span class="toc-num">3</span> Learnt Memory vs
+              In-Context Memory</a></li>
+          <li><a href="#" onclick="goToSlide(13); return false;"><span class="toc-num">4</span> System Prompt vs User
+              Prompt</a></li>
+          <li><a href="#" onclick="goToSlide(18); return false;"><span class="toc-num">5</span> Zero-Shot &amp; Few-Shot
+              Prompting</a></li>
+          <li><a href="#" onclick="goToSlide(24); return false;"><span class="toc-num">6</span> Chain-of-Thought
+              Prompting</a></li>
+          <li><a href="#" onclick="goToSlide(29); return false;"><span class="toc-num">7</span> Role Assignment</a></li>
+          <li><a href="#" onclick="goToSlide(34); return false;"><span class="toc-num">8</span> Output Formatting</a>
+          </li>
+          <li><a href="#" onclick="goToSlide(38); return false;"><span class="toc-num">9</span> Best Practices &amp;
+              Common Failures</a></li>
+          <li><a href="#" onclick="goToSlide(43); return false;"><span class="toc-num">10</span> Rubric-Based
+              Prompting</a></li>
+          <li><a href="#" onclick="goToSlide(48); return false;"><span class="toc-num">11</span> Wrap-Up &amp;
+              Resources</a></li>
+        </ul>
+      </div>
+    </div>
+    <!-- Speaker note: Here's our roadmap. Each section builds on the last, and every section has a hands-on exercise tied to our running story. -->
+
+    <!-- ============================================================
+     SLIDE 3 — TRIPCRAFT STORY INTRODUCTION
+     ============================================================ -->
+    <div class="slide" data-section="story">
+      <div class="slide-header">
+        <p class="section-label">Your Mission</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Welcome to TripCraft</h2>
+        <div class="story-card">
+          <h3>The Story</h3>
+          <p>You are a new engineer at <strong>TripCraft</strong> - an AI-powered travel planning assistant. Your job is
+            to build the prompts that power every feature of the app: generating trip itineraries, responding to
+            customer queries, summarizing reviews, and recommending restaurants.</p>
+          <p class="mt-16">Each exercise in this workshop is a <strong>real task</strong> you'd tackle while building
+            TripCraft. By the end, you'll have a complete set of production-quality prompts.</p>
+        </div>
+      </div>
+    </div>
+    <!-- Speaker note: Let's set the scene. Throughout this workshop you're not just learning theory — you're an engineer at TripCraft, building real prompts for a real product. -->
+
+    <!-- ============================================================
+     SECTION 2: WHAT IS PROMPT ENGINEERING?
+     ============================================================ -->
+
+    <!-- SLIDE 4 — Section Divider -->
+    <div class="slide section-divider" data-section="what-is-pe">
+      <div class="content">
+        <div class="section-number">01</div>
+        <h2 class="slide-title">What is Prompt Engineering?</h2>
+        <p class="slide-subtitle">The art and science of communicating with AI</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 5 — Definition -->
+    <div class="slide" data-section="what-is-pe">
+      <div class="slide-header">
+        <p class="section-label">What is Prompt Engineering?</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Definition</h2>
+        <div class="content-body">
+          <p><strong>Prompt Engineering</strong> is the practice of designing, structuring, and refining the inputs
+            (prompts) you give to AI models to elicit accurate, useful, and consistent outputs.</p>
+          <p>It is the <span class="highlight">bridge between human intent and AI capability</span>.</p>
+        </div>
+        <div class="analogy mt-24">
+          <div class="analogy-icon">📋</div>
+          <div>Think of it this way: <strong>a prompt is like a brief to a very capable but very literal
+              intern.</strong> They'll do exactly what you say - so you need to say exactly what you mean.</div>
+        </div>
+      </div>
+    </div>
+    <!-- Speaker note: The key insight is that AI models are incredibly capable but also incredibly literal. They don't read between the lines the way humans do. -->
+
+    <!-- SLIDE 6 — Why It Matters -->
+    <div class="slide" data-section="what-is-pe">
+      <div class="slide-header">
+        <p class="section-label">What is Prompt Engineering?</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Why It Matters</h2>
+        <ul class="points">
+          <li class="reveal-item"><strong>Same model, vastly different results</strong>: the quality of your prompt
+            determines the quality of the output</li>
+          <li class="reveal-item"><strong>Cost efficiency</strong>: well-crafted prompts reduce token usage and retries
+          </li>
+          <li class="reveal-item"><strong>Reliability</strong>: structured prompts produce consistent, predictable
+            outputs</li>
+          <li class="reveal-item"><strong>Safety</strong>: thoughtful prompts help prevent harmful or incorrect outputs
+          </li>
+          <li class="reveal-item"><strong>It's a core engineering skill</strong>: as AI becomes infrastructure, prompt
+            design becomes as important as API design</li>
+        </ul>
+      </div>
+    </div>
+    <!-- Speaker note: This isn't just a nice-to-have. As AI becomes part of our product stack, prompt engineering becomes a first-class engineering discipline. -->
+
+    <!-- SLIDE 7 — Before / After Example -->
+    <div class="slide" data-section="what-is-pe">
+      <div class="slide-header">
+        <p class="section-label">What is Prompt Engineering?</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">The Difference a Good Prompt Makes</h2>
+        <div class="comparison">
+          <div class="bad-example">
+            <h4>❌ Vague Prompt</h4>
+            <div class="code-block" style="font-size:17px; background:#FFF5F5;">Plan a trip to Tokyo.</div>
+            <p class="small-text">Result: Generic, unfocused, missing key details. No budget, no dates, no preferences.
+            </p>
+          </div>
+          <div class="comparison-arrow">→</div>
+          <div class="good-example">
+            <h4>✅ Engineered Prompt</h4>
+            <div class="code-block" style="font-size:17px; background:#F0FFF4;">Create a 3-day Tokyo itinerary for a solo traveler in their 20s. Budget: $150/day. Interests: street food, anime culture, temples. Include morning, afternoon, and evening activities. Format as a daily schedule with estimated costs.</div>
+            <p class="small-text">Result: Specific, actionable, structured output ready for the app.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Speaker note: Look at the difference. Same model, same task — but the output quality is night and day. The engineered prompt specifies budget, interests, format, and structure. -->
+
+    <!-- SLIDE 8 — Hands-On #1 -->
+    <div class="slide hands-on" data-section="what-is-pe">
+      <div class="slide-header">
+        <p class="section-label">What is Prompt Engineering?</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">Your First TripCraft Prompt</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> You've just joined TripCraft. Your first assignment is to write a prompt for the
+            itinerary generator. Start with something simple:</p>
+        </div>
+        <div class="code-block mt-16">"Generate a 3-day itinerary for Tokyo."</div>
+        <div class="content-body mt-24">
+          <p><strong>Now ask yourself:</strong></p>
+        </div>
+        <ul class="points">
+          <li>What's missing? (Budget? Travel style? Dietary restrictions?)</li>
+          <li>Would two users get the same useful output from this prompt?</li>
+          <li>How would you improve it? Write your improved version now.</li>
+        </ul>
+        <div class="callout takeaway mt-24">A prompt is only as good as the specificity of its instructions. Vague input
+          → vague output.</div>
+      </div>
+    </div>
+    <!-- Speaker note: Give them 3-4 minutes. Walk around, look at what people write. Then ask a few people to share. Point out common gaps: no budget, no preferences, no format. -->
+
+    <!-- ============================================================
+     SECTION 3: LEARNT MEMORY VS IN-CONTEXT MEMORY
+     ============================================================ -->
+
+    <!-- SLIDE 9 — Section Divider -->
+    <div class="slide section-divider" data-section="memory">
+      <div class="content">
+        <div class="section-number">02</div>
+        <h2 class="slide-title">Learnt Memory vs In-Context Memory</h2>
+        <p class="slide-subtitle">Understanding what the model knows and what you need to tell it</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 10 — Two Types of Memory -->
+    <div class="slide" data-section="memory">
+      <div class="slide-header">
+        <p class="section-label">Memory Types</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Two Types of Memory</h2>
+        <div class="columns">
+          <div class="column-card accent-border">
+            <h3>📚 Learnt Memory</h3>
+            <p class="mb-16"><strong>(Parametric Knowledge)</strong></p>
+            <ul>
+              <li>Baked into model weights during training</li>
+              <li>Broad world knowledge</li>
+              <li>Can be outdated or incorrect</li>
+              <li>Not controllable after training</li>
+              <li>Probabilistic - may "hallucinate"</li>
+            </ul>
+          </div>
+          <div class="column-card accent-border">
+            <h3>📝 In-Context Memory</h3>
+            <p class="mb-16"><strong>(Context Window)</strong></p>
+            <ul>
+              <li>Information you provide in the prompt</li>
+              <li>Precise and current</li>
+              <li>Fully controllable by you</li>
+              <li>Ephemeral - only lasts for this interaction</li>
+              <li>Limited by the context window size</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Speaker note: This is a fundamental concept. The model has two sources of information: what it learned during training, and what you give it right now. -->
+
+    <!-- SLIDE 11 — Visual Metaphor -->
+    <div class="slide" data-section="memory">
+      <div class="slide-header">
+        <p class="section-label">Memory Types</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">The Textbook vs. the Sticky Note</h2>
+        <div class="analogy">
+          <div class="analogy-icon">📖</div>
+          <div><strong>Learnt memory</strong> is like a textbook the model read years ago. It has general knowledge, but
+            may misremember details or lack recent information.</div>
+        </div>
+        <div class="analogy">
+          <div class="analogy-icon">📌</div>
+          <div><strong>In-context memory</strong> is like sticky notes you hand it right now. It's precise, current, and
+            exactly what you need it to know for this task.</div>
+        </div>
+        <div class="callout accent mt-24">
+          <strong>The implication:</strong> Never rely solely on the model's knowledge. Always provide the context it
+          needs- user preferences, constraints, up-to-date data, directly in the prompt.
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 12 — Context Window -->
+    <div class="slide" data-section="memory">
+      <div class="slide-header">
+        <p class="section-label">Memory Types</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">The Context Window</h2>
+        <div class="content-body">
+          <p>The <strong>context window</strong> is the total amount of text (measured in <strong>tokens</strong>) a
+            model can process in a single interaction - including both your input and the model's output.</p>
+        </div>
+        <div class="columns mt-24">
+          <div class="column-card">
+            <h3>What is a Token?</h3>
+            <p>Roughly ¾ of a word. "Prompt engineering" ≈ 2-3 tokens. A typical page of text ≈ 500 tokens.</p>
+          </div>
+          <div class="column-card">
+            <h3>Typical Context Sizes</h3>
+            <p>GPT-4o: ~128K tokens<br>Claude 3.5: ~200K tokens<br>Gemini 1.5: ~1M tokens</p>
+          </div>
+        </div>
+        <div class="callout takeaway mt-24">More context isn't always better. Provide relevant, focused information -
+          not everything you have.</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 13 — Hands-On #2 -->
+    <div class="slide hands-on" data-section="memory">
+      <div class="slide-header">
+        <p class="section-label">Memory Types</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">Context Changes Everything</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> TripCraft needs to recommend restaurants. Try these two prompts and compare:</p>
+        </div>
+        <div class="columns mt-16">
+          <div class="bad-example">
+            <h4>❌ No Context</h4>
+            <div class="code-block" style="font-size:16px; background:#FFF5F5;">Recommend restaurants in Kyoto.</div>
+          </div>
+          <div class="good-example">
+            <h4>✅ With Context</h4>
+            <div class="code-block" style="font-size:16px; background:#F0FFF4;"><span class="label">User Profile:</span>
+- Diet: Vegetarian
+- Budget: Under $15/meal
+- Preference: Loves street food
+- Staying near: Gion district
+
+Recommend 5 restaurants in Kyoto that match this user's profile. Include name, cuisine type, average price, and why it fits.</div>
+          </div>
+        </div>
+        <div class="content-body mt-24">
+        </div>
+      </div>
+    </div>
+    <!-- Speaker note: Give them 3-4 minutes. The contextual version should produce dramatically more useful results. This is where prompt engineering starts to feel powerful. -->
+
+    <!-- ============================================================
+     SECTION 4: SYSTEM PROMPT VS USER PROMPT
+     ============================================================ -->
+
+    <!-- SLIDE 14 — Section Divider -->
+    <div class="slide section-divider" data-section="system-user">
+      <div class="content">
+        <div class="section-number">03</div>
+        <h2 class="slide-title">System Prompt vs User Prompt</h2>
+        <p class="slide-subtitle">The configuration layer and the input layer</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 15 — Definitions -->
+    <div class="slide" data-section="system-user">
+      <div class="slide-header">
+        <p class="section-label">System vs User Prompt</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Two Layers of Prompting</h2>
+        <div class="columns">
+          <div class="column-card accent-border">
+            <h3>⚙️ System Prompt</h3>
+            <p>The <strong>configuration layer</strong>. Sets the AI's persona, rules, constraints, and behavioral
+              boundaries.</p>
+            <ul class="mt-16">
+              <li>Defines <em>who</em> the AI is</li>
+              <li>Sets <em>what it can and can't do</em></li>
+              <li>Consistent across all user interactions</li>
+              <li>Written by developers, not end-users</li>
+            </ul>
+          </div>
+          <div class="column-card accent-border">
+            <h3>💬 User Prompt</h3>
+            <p>The <strong>input layer</strong>. The actual query or request from the end-user of your application.
+            </p>
+            <ul class="mt-16">
+              <li>Variable - different every time</li>
+              <li>Interpreted <em>through</em> the system prompt</li>
+              <li>What end-users type into TripCraft</li>
+              <li>May be vague, adversarial, or unexpected</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Speaker note: Think of the system prompt as the operating system, and the user prompt as the application running on top of it. -->
+
+    <!-- SLIDE 16 — Hierarchy & Example -->
+    <div class="slide" data-section="system-user">
+      <div class="slide-header">
+        <p class="section-label">System vs User Prompt</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">How They Work Together</h2>
+        <div class="content-body mb-24">
+          <p>The system prompt <strong>frames</strong> how every user prompt is interpreted. It takes precedence.</p>
+        </div>
+        <div class="code-block"><span class="label">SYSTEM PROMPT:</span>
+You are TripCraft, a friendly AI travel assistant.
+You help users plan trips. You always:
+  - Ask clarifying questions when requests are vague
+  - Provide budget estimates with every recommendation
+  - Respond in a warm, conversational tone
+You never recommend competing travel platforms.
+
+<span class="label">USER PROMPT:</span>
+I want to go somewhere warm next month.
+
+<span class="label">AI RESPONSE:</span>
+That sounds wonderful! To help plan the perfect warm-weather getaway, I have a few questions:
+  1. What's your approximate budget for this trip?
+  2. Are you looking for a beach destination or somewhere with more cultural experiences?
+  3. How many days are you thinking?
+          ...
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 17 — When to Use Each -->
+    <div class="slide" data-section="system-user">
+      <div class="slide-header">
+        <p class="section-label">System vs User Prompt</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">When to Use Each</h2>
+        <div class="columns">
+          <div class="column-card">
+            <h3>Put in the System Prompt</h3>
+            <ul>
+              <li>Persona and tone of voice</li>
+              <li>Hard rules and constraints</li>
+              <li>Output format requirements</li>
+              <li>Safety guardrails</li>
+              <li>Domain boundaries</li>
+              <li>Few-shot examples for consistency</li>
+            </ul>
+          </div>
+          <div class="column-card">
+            <h3>Comes from the User Prompt</h3>
+            <ul>
+              <li>The specific query or task</li>
+              <li>User-specific context and preferences</li>
+              <li>Dynamic data (dates, destinations)</li>
+              <li>Follow-up questions</li>
+              <li>Corrections or clarifications</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout takeaway mt-24">System prompt = consistent behavior. User prompt = variable input. Design
+          your system prompt to handle any user prompt gracefully.</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 18 — Hands-On #3 -->
+    <div class="slide hands-on" data-section="system-user">
+      <div class="slide-header">
+        <p class="section-label">System vs User Prompt</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">Build TripCraft's Support Chatbot</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> Write a system prompt for TripCraft's customer support chatbot. It must:</p>
+        </div>
+        <ol class="points mt-8">
+          <li>Always respond politely and empathetically</li>
+          <li>Never recommend competing travel platforms (e.g., Expedia, Booking.com)</li>
+          <li>Ask clarifying questions when the user's request is vague</li>
+          <li>Provide structured responses with clear next steps</li>
+        </ol>
+        <div class="content-body mt-24">
+          <p><strong>Then test it with these user prompts:</strong></p>
+        </div>
+        <ul class="points mt-8">
+          <li>"My trip was terrible. I want a refund."</li>
+          <li>"Should I use Booking.com instead?"</li>
+          <li>"Help me plan something."</li>
+        </ul>
+      </div>
+    </div>
+    <!-- Speaker note: This is a crucial exercise. The third test case ("Help me plan something") should trigger the clarifying questions behavior. If it doesn't, their system prompt needs work. -->
+
+    <!-- ============================================================
+     SECTION 5: ZERO-SHOT AND FEW-SHOT PROMPTING
+     ============================================================ -->
+
+    <!-- SLIDE 19 — Section Divider -->
+    <div class="slide section-divider" data-section="shot">
+      <div class="content">
+        <div class="section-number">04</div>
+        <h2 class="slide-title">Zero-Shot &amp; Few-Shot Prompting</h2>
+        <p class="slide-subtitle">Teaching by example or not</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 20 — Zero-Shot -->
+    <div class="slide" data-section="shot">
+      <div class="slide-header">
+        <p class="section-label">Shot Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Zero-Shot Prompting</h2>
+        <div class="content-body">
+          <p><strong>Zero-shot</strong> means asking the model to perform a task with <strong>no examples</strong> —
+            relying entirely on its training to understand what you want.</p>
+        </div>
+        <div class="code-block mt-24"><span class="label">PROMPT:</span>
+Categorize this customer feedback as either Praise,
+Complaint, Suggestion, or Question:
+
+"The hotel you recommended was amazing but the restaurant suggestions were way too expensive for my budget."</div>
+        <div class="content-body mt-24">
+          <p><strong>When it works:</strong> Simple, well-defined tasks the model has seen extensively in training.
+          </p>
+          <p><strong>When it fails:</strong> Ambiguous categories, nuanced distinctions, or custom formats.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 21 — One-Shot -->
+    <div class="slide" data-section="shot">
+      <div class="slide-header">
+        <p class="section-label">Shot Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">One-Shot Prompting</h2>
+        <div class="content-body">
+          <p>Provide <strong>a single example</strong> to guide the model on format, tone, or classification logic.
+          </p>
+        </div>
+        <div class="code-block mt-24"><span class="label">PROMPT:</span>
+Categorize customer feedback for TripCraft.
+
+<span class="label">Example:</span>
+Input: "I wish the app had a feature to save favorite destinations."
+Category: Suggestion
+
+<span class="label">Now categorize:</span>
+Input: "The hotel you recommended was amazing but the restaurant suggestions were way too expensive for my budget."
+Category:
+</div>
+<div class="content-body mt-24">
+<p>One example already helps establish the expected format and response style.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 22 — Few-Shot -->
+    <div class="slide" data-section="shot">
+      <div class="slide-header">
+        <p class="section-label">Shot Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Few-Shot Prompting</h2>
+        <div class="content-body">
+          <p>Provide <strong>2–5 examples</strong> to establish a clear, consistent pattern.</p>
+        </div>
+        <div class="code-block mt-24"><span class="label">PROMPT:</span>
+Categorize customer feedback for TripCraft.
+
+Input: "I wish the app had a feature to save favorite destinations."
+Category: Suggestion
+
+Input: "Your customer service team was incredibly helpful!"
+Category: Praise
+
+Input: "The flight prices shown were wrong when I tried to book."
+Category: Complaint
+
+Input: "Do you offer group travel discounts?"
+Category: Question
+
+<span class="label">Now categorize:</span>
+Input: "The hotel you recommended was amazing but the restaurant suggestions were way too expensive for my budget."
+Category:
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 23 — When to Use Each -->
+    <div class="slide" data-section="shot">
+      <div class="slide-header">
+        <p class="section-label">Shot Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Choosing the Right Approach</h2>
+        <div class="columns three">
+          <div class="column-card" style="text-align:center;">
+            <h3>Zero-Shot</h3>
+            <p class="text-lg font-semibold text-accent mb-16">Simple tasks</p>
+            <p>Well-understood problems. The model knows what to do. Fast and token-efficient.</p>
+          </div>
+          <div class="column-card" style="text-align:center;">
+            <h3>One-Shot</h3>
+            <p class="text-lg font-semibold text-accent mb-16">Format guidance</p>
+            <p>When you need a specific format or style. One example clarifies expectations.</p>
+          </div>
+          <div class="column-card" style="text-align:center;">
+            <h3>Few-Shot</h3>
+            <p class="text-lg font-semibold text-accent mb-16">Complex patterns</p>
+            <p>Nuanced tasks, custom categories, or when consistency is critical. More tokens, more reliable.</p>
+          </div>
+        </div>
+        <div class="callout takeaway mt-24">Start with zero-shot. If results are inconsistent, add examples. Few-shot
+          is
+          your reliability lever.</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 24 — Hands-On #4 -->
+    <div class="slide hands-on" data-section="shot">
+      <div class="slide-header">
+        <p class="section-label">Shot Prompting</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">Feedback Classifier for TripCraft</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> TripCraft needs to auto-categorize customer feedback into: <span
+              class="tag">Praise</span> <span class="tag green">Suggestion</span> <span class="tag red">Complaint</span>
+            <span class="tag orange">Question</span>
+          </p>
+        </div>
+        <div class="content-body mt-16">
+          <p><strong>Step 1:</strong> Write a <strong>zero-shot</strong> prompt. Test it with these inputs:</p>
+        </div>
+        <ul class="points">
+          <li>"Great recommendations, but the app crashed twice."</li>
+          <li>"How do I change my departure city?"</li>
+        </ul>
+        <div class="content-body mt-16">
+          <p><strong>Step 2:</strong> Did the zero-shot prompt handle the mixed feedback well? Now rewrite it as a
+            <strong>few-shot</strong> prompt with 3-4 labeled examples.
+          </p>
+          <p class="mt-8"><strong>Step 3:</strong> Compare outputs. Which is more consistent?</p>
+        </div>
+        <div class="callout takeaway mt-16">Few-shot prompts trade tokens for reliability. In production, consistency
+          beats cleverness.</div>
+      </div>
+    </div>
+    <!-- Speaker note: The mixed feedback ("Great recommendations, but the app crashed twice") is the interesting case. Zero-shot might give inconsistent labels. Few-shot should consistently handle it. -->
+
+    <!-- ============================================================
+     SECTION 6: CHAIN-OF-THOUGHT PROMPTING
+     ============================================================ -->
+
+    <!-- SLIDE 25 — Section Divider -->
+    <div class="slide section-divider" data-section="cot">
+      <div class="content">
+        <div class="section-number">05</div>
+        <h2 class="slide-title">Chain-of-Thought Prompting</h2>
+        <p class="slide-subtitle">Making the model think before it answers</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 26 — What is CoT -->
+    <div class="slide" data-section="cot">
+      <div class="slide-header">
+        <p class="section-label">Chain-of-Thought</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">What is Chain-of-Thought?</h2>
+        <div class="content-body">
+          <p><strong>Chain-of-Thought (CoT)</strong> prompting asks the model to <strong>reason step-by-step</strong>
+            before giving a final answer, rather than jumping straight to a conclusion.</p>
+        </div>
+        <div class="analogy mt-24">
+          <div class="analogy-icon">🧠</div>
+          <div>It's like asking someone to <strong>show their work</strong> on a math test. The reasoning process
+            itself
+            improves the quality of the answer.</div>
+        </div>
+        <div class="content-body mt-24">
+          <p><strong>Why it works:</strong></p>
+        </div>
+        <ul class="points">
+          <li>Forces the model to decompose complex problems into manageable steps</li>
+          <li>Reduces errors in logic, math, and multi-step reasoning</li>
+          <li>Makes the model's reasoning transparent and debuggable</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SLIDE 27 — CoT Patterns -->
+    <div class="slide" data-section="cot">
+      <div class="slide-header">
+        <p class="section-label">Chain-of-Thought</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">CoT Patterns</h2>
+        <div class="columns">
+          <div class="column-card accent-border">
+            <h3>Zero-Shot CoT</h3>
+            <p class="mb-16">Simply add a reasoning trigger to your prompt:</p>
+            <div class="code-block" style="font-size:16px;">"Let's think through this step by step."
+
+"Before answering, reason through each component."
+
+"Break this down into steps, then give your final answer."</div>
+          </div>
+          <div class="column-card accent-border">
+            <h3>Manual CoT</h3>
+            <p class="mb-16">Provide an explicit reasoning example:</p>
+            <div class="code-block" style="font-size:16px;"><span class="label">Example:</span>
+Q: Budget for a 2-day trip to Osaka?
+  Step 1: Hotel — ¥8,000/night × 2 = ¥16,000
+  Step 2: Food — ¥3,000/day × 2 = ¥6,000
+  Step 3: Transport — ¥1,500/day × 2 = ¥3,000
+  Step 4: Activities — ¥2,000/day × 2 = ¥4,000
+
+Total: ¥29,000 (~$195 USD)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 28 — CoT Example: Without vs With -->
+    <div class="slide" data-section="cot">
+      <div class="slide-header">
+        <p class="section-label">Chain-of-Thought</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Without vs With Chain-of-Thought</h2>
+        <div class="comparison">
+          <div class="bad-example">
+            <h4>❌ Without CoT</h4>
+            <div class="code-block" style="font-size:16px; background:#FFF5F5;">How much would a 5-day trip to Paris cost for one person?</div>
+            <p class="small-text">Result: "A 5-day trip to Paris costs approximately $2,500." - No breakdown, unclear assumptions, hard to verify.</p>
+          </div>
+          <div class="comparison-arrow">→</div>
+          <div class="good-example">
+            <h4>✅ With CoT</h4>
+            <div class="code-block" style="font-size:16px; background:#F0FFF4;">Estimate the cost of a 5-day trip to Paris for one person (moderate budget). Break down your estimate into these categories:
+  1. Round-trip flights
+  2. Accommodation (per night)
+  3. Food (per day)
+  4. Activities/sightseeing
+  5. Local transport
+Show your math for each, then give the total.</div>
+            <p class="small-text">Result: Detailed, transparent, verifiable breakdown.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 29 — Hands-On #5 -->
+    <div class="slide hands-on" data-section="cot">
+      <div class="slide-header">
+        <p class="section-label">Chain-of-Thought</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">TripCraft Budget Estimator</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> TripCraft's users want budget estimates. Build a prompt that calculates trip costs
+            accurately.</p>
+        </div>
+        <div class="content-body mt-16">
+          <p><strong>Step 1:</strong> Try without CoT:</p>
+        </div>
+        <div class="code-block">"Estimate the cost of a 5-day trip to Paris for a solo traveler."</div>
+        <div class="content-body mt-16">
+          <p><strong>Step 2:</strong> Now rewrite with explicit CoT instructions — ask the model to break down:
+            flights,
+            accommodation, meals, activities, and local transport. Require it to show its math.</p>
+        </div>
+        <div class="content-body mt-16">
+          <p><strong>Compare:</strong> Which answer would you trust more? Which could TripCraft display to users with
+            confidence?</p>
+        </div>
+        <div class="callout takeaway mt-16">Chain-of-thought doesn't just improve accuracy - it makes AI reasoning
+          transparent and trustworthy.</div>
+      </div>
+    </div>
+    <!-- Speaker note: The non-CoT answer will be a single number with no justification. The CoT answer will be a detailed breakdown. Ask: which would you show to a paying customer? -->
+
+    <!-- ============================================================
+     SECTION 7: ROLE ASSIGNMENT
+     ============================================================ -->
+
+    <!-- SLIDE 30 — Section Divider -->
+    <div class="slide section-divider" data-section="roles">
+      <div class="content">
+        <div class="section-number">06</div>
+        <h2 class="slide-title">Role Assignment</h2>
+        <p class="slide-subtitle">Giving the model a persona to activate the right knowledge</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 31 — What is Role Assignment -->
+    <div class="slide" data-section="roles">
+      <div class="slide-header">
+        <p class="section-label">Role Assignment</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">What is Role Assignment?</h2>
+        <div class="content-body">
+          <p>Role assignment means giving the model a <strong>specific persona or expertise</strong> to adopt. This activates relevant knowledge patterns and sets the appropriate tone, depth, and vocabulary.</p>
+        </div>
+        <div class="comparison mt-24">
+          <div class="bad-example" style="border-color: var(--gray-200); background: var(--gray-50);">
+            <h4 style="color: var(--gray-600);">Generic</h4>
+            <div class="code-block" style="font-size:17px;">You are a helpful assistant.</div>
+            <p class="small-text">Broad, unfocused — the model doesn't know what expertise level or tone to use.</p>
+          </div>
+          <div class="comparison-arrow">→</div>
+          <div class="good-example">
+            <h4>✅ Role-Assigned</h4>
+            <div class="code-block" style="font-size:17px; background:#F0FFF4;">You are a senior travel consultant with 15 years of experience specializing in Southeast Asian destinations. You give practical, budget-conscious advice and always mention hidden local gems.</div>
+            <p class="small-text">Focused, expert-level responses with the right tone and depth.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 32 — Combining Roles with Constraints -->
+    <div class="slide" data-section="roles">
+      <div class="slide-header">
+        <p class="section-label">Role Assignment</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Roles + Constraints</h2>
+        <div class="content-body">
+          <p>The most effective role prompts combine a <strong>persona</strong> with <strong>behavioral
+              constraints</strong>:</p>
+        </div>
+        <div class="code-block mt-24"><span class="label">Pattern:</span> "You are [ROLE] who [EXPERTISE]. You always [BEHAVIOR]. You never [CONSTRAINT]."
+
+<span class="label">Example:</span>
+You are a luxury travel concierge who has curated trips for high-net-worth clients for over a decade. You always:
+   - Recommend premium, unique experiences over popular tourist spots
+   - Include at least one Michelin-starred restaurant per city
+   - Provide concierge-level detail (reservation tips, dress codes)
+You never:
+   - Suggest budget or hostel accommodations
+   - Recommend chain restaurants or hotels
+        </div>
+        <div class="callout accent mt-24">
+          <strong>Important caveat:</strong> The model doesn't <em>truly become</em> the role - but role framing
+          significantly improves response quality and consistency by steering which patterns the model draws from.
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 33 — Three Roles Comparison -->
+    <div class="slide" data-section="roles">
+      <div class="slide-header">
+        <p class="section-label">Role Assignment</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Same Query, Different Roles</h2>
+        <div class="content-body mb-16">
+          <p><strong>User query:</strong> "Plan a weekend in Barcelona."</p>
+        </div>
+        <div class="columns three">
+          <div class="column-card accent-border">
+            <h3>🏨 Luxury Concierge</h3>
+            <p>"I'd recommend the Hotel Arts with its Michelin-starred Enoteca restaurant. Begin Saturday with a
+              private
+              guided tour of Gaudí's lesser-known works…"</p>
+          </div>
+          <div class="column-card accent-border">
+            <h3>🎒 Budget Backpacker</h3>
+            <p>"Stay at Sant Jordi hostel in Gràcia — €22/night and great vibes. Hit up La Boqueria for cheap tapas,
+              then walk the free Gothic Quarter…"</p>
+          </div>
+          <div class="column-card accent-border">
+            <h3>👨‍👩‍👧‍👦 Family Specialist</h3>
+            <p>"Book a family suite at H10 Casa Mimosa. Day 1: Start at CosmoCaixa science museum (kids love it), then
+              head to Barceloneta beach…"</p>
+          </div>
+        </div>
+        <div class="callout takeaway mt-16">Roles shape tone, recommendations, and detail level - same query,
+          completely
+          different outputs.</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 34 — Hands-On #6 -->
+    <div class="slide hands-on" data-section="roles">
+      <div class="slide-header">
+        <p class="section-label">Role Assignment</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">Three Personas for TripCraft</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> TripCraft wants to offer three "advisor modes." Write a role-based system prompt
+            for
+            each:</p>
+        </div>
+        <ol class="points mt-16">
+          <li><strong>Luxury Travel Concierge</strong> — premium experiences, fine dining, exclusive access</li>
+          <li><strong>Budget Backpacker Guide</strong> — hostels, street food, free activities, money-saving tips</li>
+          <li><strong>Family Trip Specialist</strong> — kid-friendly activities, safety tips, family logistics</li>
+        </ol>
+        <div class="content-body mt-24">
+          <p><strong>Test all three</strong> with the same user query: <em>"Plan a 4-day trip to Rome."</em></p>
+          <p class="mt-8"><strong>Compare:</strong> How do the recommendations, tone, and level of detail differ?</p>
+        </div>
+        <div class="callout takeaway mt-16">Role assignment is one of the simplest and most powerful prompt
+          engineering
+          techniques.</div>
+      </div>
+    </div>
+    <!-- Speaker note: Have them write all three, then compare outputs side by side. This is always a crowd-pleaser — the differences are dramatic and fun. -->
+
+    <!-- ============================================================
+     SECTION 8: OUTPUT FORMATTING
+     ============================================================ -->
+
+    <!-- SLIDE 35 — Section Divider -->
+    <div class="slide section-divider" data-section="formatting">
+      <div class="content">
+        <div class="section-number">07</div>
+        <h2 class="slide-title">Output Formatting</h2>
+        <p class="slide-subtitle">Structuring AI responses for real-world use</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 36 — Why Format Matters -->
+    <div class="slide" data-section="formatting">
+      <div class="slide-header">
+        <p class="section-label">Output Formatting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Why Output Format Matters</h2>
+        <ul class="points">
+          <li class="reveal-item"><strong>Downstream parsing</strong> - your app needs to parse the AI's response
+            programmatically</li>
+          <li class="reveal-item"><strong>Consistency</strong> - every response should follow the same structure</li>
+          <li class="reveal-item"><strong>User experience</strong> - well-formatted output is easier for users to scan
+            and understand</li>
+          <li class="reveal-item"><strong>Integration</strong> - APIs, databases, and front-ends expect specific
+            formats
+          </li>
+        </ul>
+        <div class="content-body mt-32">
+          <p><strong>Common formats:</strong></p>
+        </div>
+        <div class="columns mt-16" style="grid-template-columns: repeat(4, 1fr); gap: 16px;">
+          <div class="column-card" style="text-align:center; padding:20px;">
+            <h3>JSON</h3>
+            <p class="text-sm">API responses</p>
+          </div>
+          <div class="column-card" style="text-align:center; padding:20px;">
+            <h3>Markdown</h3>
+            <p class="text-sm">Rich text</p>
+          </div>
+          <div class="column-card" style="text-align:center; padding:20px;">
+            <h3>Tables</h3>
+            <p class="text-sm">Comparisons</p>
+          </div>
+          <div class="column-card" style="text-align:center; padding:20px;">
+            <h3>XML</h3>
+            <p class="text-sm">Structured data</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 37 — Enforcing Format -->
+    <div class="slide" data-section="formatting">
+      <div class="slide-header">
+        <p class="section-label">Output Formatting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">How to Enforce Format</h2>
+        <div class="content-body mb-16">
+          <p>Be <strong>explicit</strong>. Show the exact structure you want:</p>
+        </div>
+        <div class="code-block"><span class="label">PROMPT:</span>
+Generate a daily itinerary for Day 1 in Tokyo.
+
+Respond ONLY with valid JSON in this exact format - no extra text:
+  {
+    "day": 1,
+    "morning": "Visit Senso-ji Temple in Asakusa (free entry)",
+    "afternoon": "Explore Akihabara for anime and electronics",
+    "evening": "Dinner at Omoide Yokocho, Shinjuku (¥1,500)",
+    "estimated_cost": "$45"
+  }</div>
+        <div class="content-body mt-24">
+          <p><strong>Pro tips for reliable formatting:</strong></p>
+        </div>
+        <ul class="points">
+          <li>Provide a complete example in the exact format</li>
+          <li>Use phrases like "Respond ONLY with" or "Output nothing except"</li>
+          <li>Specify what to do if data is unavailable (use null, "N/A", etc.)</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SLIDE 38 — Hands-On #7 -->
+    <div class="slide hands-on" data-section="formatting">
+      <div class="slide-header">
+        <p class="section-label">Output Formatting</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">TripCraft API Response Builder</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> TripCraft's frontend expects itinerary data in a specific JSON schema. Write a
+            prompt that reliably produces this format:</p>
+        </div>
+        <div class="code-block mt-16" style="font-size:17px;">{
+  "day": 1,
+  "morning": "Activity description with location",
+  "afternoon": "Activity description with location",
+  "evening": "Activity description with location",
+  "estimated_cost": "$XX"
+}</div>
+        <div class="content-body mt-16">
+          <p><strong>Requirements:</strong></p>
+        </div>
+        <ul class="points">
+          <li>Generate a 3-day itinerary for Bangkok (budget: $80/day)</li>
+          <li>Output must be a JSON array of 3 objects</li>
+          <li>Each cost must be a realistic estimate</li>
+          <li>Run your prompt 3 times - is the format consistent every time?</li>
+        </ul>
+        <div class="callout takeaway mt-16">In production, inconsistent formatting breaks your app. Test your prompts
+          for format reliability, not just content quality.</div>
+      </div>
+    </div>
+    <!-- Speaker note: Emphasize that production prompts need to be tested for consistency, not just tried once. Have them run the prompt multiple times and check if the JSON is always valid. -->
+
+    <!-- ============================================================
+     SECTION 9: BEST PRACTICES AND COMMON FAILURES
+     ============================================================ -->
+
+    <!-- SLIDE 39 — Section Divider -->
+    <div class="slide section-divider" data-section="best-practices">
+      <div class="content">
+        <div class="section-number">08</div>
+        <h2 class="slide-title">Best Practices &amp; Common Failures</h2>
+        <p class="slide-subtitle">What to do and what goes wrong</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 40 — Best Practices -->
+    <div class="slide" data-section="best-practices">
+      <div class="slide-header">
+        <p class="section-label">Best Practices</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Prompt Engineering Best Practices</h2>
+        <ul class="points">
+          <li class="reveal-item"><strong>Be specific and explicit</strong> — don't assume the model infers your
+            intent
+          </li>
+          <li class="reveal-item"><strong>Use delimiters</strong> to separate sections — <code>###</code>,
+            <code>```</code>, <code>---</code>, <code>&lt;tags&gt;</code>
+          </li>
+          <li class="reveal-item"><strong>Specify length, format, and tone</strong> upfront — "In 3 bullet points…" or
+            "In a formal tone…"</li>
+          <li class="reveal-item"><strong>Iterate and test</strong> with edge cases — try empty inputs, unusual
+            requests, adversarial prompts</li>
+          <li class="reveal-item"><strong>Version your prompts</strong> like code — track changes, A/B test, measure
+            performance</li>
+          <li class="reveal-item"><strong>Separate data from instructions</strong> — use delimiters to clearly mark
+            user-provided data</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SLIDE 41 — Common Failures -->
+    <div class="slide" data-section="best-practices">
+      <div class="slide-header">
+        <p class="section-label">Best Practices</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Common Prompt Failures</h2>
+        <div class="columns">
+          <div class="column-card">
+            <h3>🚫 Ambiguity → Hallucination</h3>
+            <p>"Tell me about the best hotel" — best for whom? What city? What budget? The model fills gaps with
+              guesses.</p>
+          </div>
+          <div class="column-card">
+            <h3>🚫 Information Overload</h3>
+            <p>Dumping 10 pages of context when the model only needs 2 paragraphs. Noise dilutes signal.</p>
+          </div>
+          <div class="column-card">
+            <h3>🚫 Contradictory Instructions</h3>
+            <p>"Be concise. Also, provide extremely detailed explanations." The model can't satisfy both.</p>
+          </div>
+          <div class="column-card">
+            <h3>🚫 Assuming Memory</h3>
+            <p>Expecting the model to "remember" previous conversations. Each API call is stateless — provide full
+              context every time.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 42 — Failure Example with Fix -->
+    <div class="slide" data-section="best-practices">
+      <div class="slide-header">
+        <p class="section-label">Best Practices</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Failure → Fix</h2>
+        <div class="comparison">
+          <div class="bad-example">
+            <h4>❌ The Bad Prompt</h4>
+            <div class="code-block" style="font-size:15px; background:#FFF5F5;">Write a travel thing for someone going somewhere nice. Make it detailed but also short. Include everything important. Use a good format.</div>
+            <p class="small-text">Vague destination, contradictory length, undefined "important," no format specified.
+            </p>
+          </div>
+          <div class="comparison-arrow">→</div>
+          <div class="good-example">
+            <h4>✅ The Fixed Prompt</h4>
+            <div class="code-block" style="font-size:15px; background:#F0FFF4;">Create a 3-day itinerary for Lisbon, Portugal for a couple in their 30s. 
+Budget: €120/day.
+Interests: food, history, views.
+For each day, provide:
+    - Morning, afternoon, evening plan
+    - One restaurant recommendation
+    - Estimated daily cost
+
+Format as a numbered list by day.
+Keep each day under 100 words.</div>
+            <p class="small-text">Specific, structured, unambiguous, with clear format.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 43 — Hands-On #8 -->
+    <div class="slide hands-on" data-section="best-practices">
+      <div class="slide-header">
+        <p class="section-label">Best Practices</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">Fix the Broken Prompt</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> A junior developer at TripCraft wrote this prompt. Find every problem and rewrite
+            it
+            using what you've learned.</p>
+        </div>
+        <div class="code-block mt-16" style="border: 2px solid #FF3B30;"><span class="label">THE BROKEN PROMPT:</span>
+
+          You are a travel AI. Be helpful. Generate a trip plan.
+          The user wants to go on vacation. Make it good and
+          include restaurants. Also make sure it's not too
+          expensive but also include luxury options. Format it
+          nicely. Don't forget about the weather. The user is
+          vegetarian but also recommend some meat restaurants
+          just in case. Keep it short and comprehensive.</div>
+        <div class="content-body mt-16">
+          <p><strong>Identify:</strong></p>
+        </div>
+        <ul class="points">
+          <li>How many contradictions can you find?</li>
+          <li>What critical information is missing?</li>
+          <li>How would you restructure this using delimiters, specificity, and format instructions?</li>
+        </ul>
+        <div class="callout takeaway mt-16">Treat prompts like code: they should be clear, unambiguous, testable, and
+          version-controlled.</div>
+      </div>
+    </div>
+    <!-- Speaker note: This is a fun exercise. The prompt has at least 5 issues: contradictions (budget + luxury, short + comprehensive, vegetarian + meat), no destination, no dates, no format, vague everything. Give 5 minutes, then discuss. -->
+
+    <!-- ============================================================
+     SECTION 10: RUBRIC-BASED PROMPTING
+     ============================================================ -->
+
+    <!-- SLIDE 44 — Section Divider -->
+    <div class="slide section-divider" data-section="rubric">
+      <div class="content">
+        <div class="section-number">09</div>
+        <h2 class="slide-title">Rubric-Based Prompting</h2>
+        <p class="slide-subtitle">Teaching the model to evaluate its own output</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 45 — What are Prompt Patterns -->
+    <div class="slide" data-section="rubric">
+      <div class="slide-header">
+        <p class="section-label">Rubric-Based Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Prompt Patterns</h2>
+        <div class="content-body">
+          <p><strong>Prompt patterns</strong> are reusable structures for common prompt engineering needs - like
+            design
+            patterns in software engineering.</p>
+        </div>
+        <div class="columns mt-24 three">
+          <div class="column-card" style="text-align:center;">
+            <h3>Persona Pattern</h3>
+            <p class="text-sm">Assign a specific role or expertise</p>
+          </div>
+          <div class="column-card" style="text-align:center;">
+            <h3>Template Pattern</h3>
+            <p class="text-sm">Define reusable prompt structures with variables</p>
+          </div>
+          <div class="column-card" style="text-align:center; border: 2px solid var(--accent);">
+            <h3>Rubric Pattern</h3>
+            <p class="text-sm">Embed evaluation criteria in the prompt</p>
+          </div>
+        </div>
+        <div class="columns mt-16 three">
+          <div class="column-card" style="text-align:center;">
+            <h3>Fact-Check Pattern</h3>
+            <p class="text-sm">Ask the model to verify its own claims</p>
+          </div>
+          <div class="column-card" style="text-align:center;">
+            <h3>Reflection Pattern</h3>
+            <p class="text-sm">Have the model critique and improve its output</p>
+          </div>
+          <div class="column-card" style="text-align:center;">
+            <h3>Decomposition Pattern</h3>
+            <p class="text-sm">Break complex tasks into subtasks</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 46 — Rubric-Based Prompting Deep Dive -->
+    <div class="slide" data-section="rubric">
+      <div class="slide-header">
+        <p class="section-label">Rubric-Based Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">The Rubric Pattern</h2>
+        <div class="content-body">
+          <p>Define <strong>evaluation criteria directly in the prompt</strong> so the model either generates content
+            that meets the rubric, or evaluates content against it.</p>
+        </div>
+        <div class="code-block mt-24"><span class="label">PROMPT:</span>
+Generate a 3-day itinerary for Seoul. Then evaluate your itinerary against this rubric (score 1-5 for each):
+
+<span class="label">RUBRIC:</span>
+1. Activity Diversity - mix of cultural, culinary, outdoor
+2. Budget Adherence - stays within $100/day
+3. Logical Sequencing - activities are geographically sensible
+4. Local Authenticity - includes non-touristy experiences
+5. Practical Details - includes times, costs, transport tips
+
+Provide your scores and explain any score below 4.
+Then revise the itinerary to address weaknesses.
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 47 — Self-Evaluation Flow -->
+    <div class="slide" data-section="rubric">
+      <div class="slide-header">
+        <p class="section-label">Rubric-Based Prompting</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">The Self-Evaluation Loop</h2>
+        <div class="content-body mb-24">
+          <p>Rubric-based prompting creates a <strong>generate → evaluate → revise</strong> cycle within a single
+            prompt:</p>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:24px; margin: 32px 0;">
+          <div class="column-card" style="text-align:center; padding:24px; flex:1; max-width:220px;">
+            <h3 style="font-size:20px;">1. Generate</h3>
+            <p class="text-sm">Create the initial output</p>
+          </div>
+          <div style="font-size:32px; color:var(--accent);">→</div>
+          <div class="column-card" style="text-align:center; padding:24px; flex:1; max-width:220px;">
+            <h3 style="font-size:20px;">2. Evaluate</h3>
+            <p class="text-sm">Score against the rubric</p>
+          </div>
+          <div style="font-size:32px; color:var(--accent);">→</div>
+          <div class="column-card" style="text-align:center; padding:24px; flex:1; max-width:220px;">
+            <h3 style="font-size:20px;">3. Revise</h3>
+            <p class="text-sm">Fix weaknesses found</p>
+          </div>
+          <div style="font-size:32px; color:var(--accent);">→</div>
+          <div class="column-card"
+            style="text-align:center; padding:24px; flex:1; max-width:220px; border: 2px solid #34C759;">
+            <h3 style="font-size:20px;">4. Final Output</h3>
+            <p class="text-sm">Higher quality result</p>
+          </div>
+        </div>
+        <div class="callout accent mt-24">
+          <strong>Use cases:</strong> Content quality checks, automated grading, iterative improvement, self-debugging
+          code, and ensuring outputs meet product requirements.
+        </div>
+        <div class="callout takeaway mt-16">Rubric-based prompting turns the model into its own quality assurance
+          system.</div>
+      </div>
+    </div>
+
+    <!-- SLIDE 48 — Hands-On #9 -->
+    <div class="slide hands-on" data-section="rubric">
+      <div class="slide-header">
+        <p class="section-label">Rubric-Based Prompting</p>
+      </div>
+      <div class="content top">
+        <div class="hands-on-badge">🛠️ Hands-On Exercise</div>
+        <h2 class="slide-title mb-16">TripCraft Quality Assurance</h2>
+        <div class="content-body">
+          <p><strong>Task:</strong> TripCraft needs to ensure every itinerary meets quality standards. Build a
+            rubric-based prompt that generates AND self-evaluates.</p>
+        </div>
+        <div class="content-body mt-16">
+          <p><strong>Your rubric (score 1-5 for each):</strong></p>
+        </div>
+        <ol class="points">
+          <li><strong>Activity Diversity</strong> — mix of cultural, food, outdoor, and relaxation activities</li>
+          <li><strong>Budget Adherence</strong> — all costs fit within the stated daily budget</li>
+          <li><strong>Logical Sequencing</strong> — activities flow geographically (no unnecessary backtracking)</li>
+          <li><strong>Local Experiences</strong> — includes authentic, non-touristy recommendations</li>
+          <li><strong>Dietary Accommodation</strong> — food recommendations match user preferences</li>
+        </ol>
+        <div class="content-body mt-16">
+          <p><strong>Write a prompt that:</strong> Generates a 3-day Bali itinerary, self-evaluates against the
+            rubric,
+            and revises any criterion scoring below 4.</p>
+        </div>
+        <div class="callout takeaway mt-16">Building evaluation into the prompt is like writing tests before code — it
+          raises the quality of the output.</div>
+      </div>
+    </div>
+    <!-- Speaker note: This is the capstone exercise that combines everything they've learned. Give them 8-10 minutes. The output should be noticeably better than what they wrote in Exercise 1. -->
+
+    <!-- ============================================================
+     SECTION 11: WRAP-UP & RESOURCES
+     ============================================================ -->
+
+    <!-- SLIDE 49 — Section Divider -->
+    <div class="slide section-divider" data-section="wrapup">
+      <div class="content">
+        <div class="section-number">10</div>
+        <h2 class="slide-title">Wrap-Up &amp; Resources</h2>
+        <p class="slide-subtitle">What you've learned — and where to go next</p>
+      </div>
+    </div>
+
+    <!-- SLIDE 50 — Key Takeaways Summary -->
+    <div class="slide" data-section="wrapup">
+      <div class="slide-header">
+        <p class="section-label">Summary</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Key Takeaways</h2>
+        <ul class="points">
+          <li><strong>Prompt Engineering</strong> — specific input yields specific output; treat prompts like code
+          </li>
+          <li><strong>Memory</strong> — don't rely on what the model "knows"; provide the context it needs</li>
+          <li><strong>System vs User Prompts</strong> — system sets behavior, user provides the variable input</li>
+          <li><strong>Few-Shot Prompting</strong> — examples are your reliability lever for consistent outputs</li>
+          <li><strong>Chain-of-Thought</strong> — step-by-step reasoning improves accuracy and transparency</li>
+          <li><strong>Role Assignment</strong> — personas activate relevant knowledge and set the right tone</li>
+          <li><strong>Output Formatting</strong> — explicit format instructions enable downstream parsing</li>
+          <li><strong>Best Practices</strong> — be specific, use delimiters, test edge cases, version your prompts
+          </li>
+          <li><strong>Rubric-Based Prompting</strong> — embed evaluation criteria for self-improving outputs</li>
+        </ul>
+      </div>
+    </div>
+    <!-- Speaker note: Quick recap. Each of these is a tool in their toolkit. The real skill is knowing which to combine for a given task. -->
+
+    <!-- SLIDE 51 — Resources & Call to Action -->
+    <div class="slide" data-section="wrapup">
+      <div class="slide-header">
+        <p class="section-label">Resources</p>
+      </div>
+      <div class="content">
+        <h2 class="slide-title mb-24">Continue Learning</h2>
+        <div class="columns">
+          <div class="column-card accent-border">
+            <h3>📖 Essential Reading</h3>
+            <ul>
+              <li><strong>OpenAI Prompt Engineering Guide</strong><br><span
+                  class="text-sm text-gray">platform.openai.com/docs/guides/prompt-engineering</span></li>
+              <li class="mt-8"><strong>Anthropic Prompt Engineering Guide</strong><br><span
+                  class="text-sm text-gray">docs.anthropic.com/en/docs/build-with-claude/prompt-engineering</span>
+              </li>
+              <li class="mt-8"><strong>Google Prompt Engineering Guide</strong><br><span
+                  class="text-sm text-gray">ai.google.dev/docs/prompt_best_practices</span></li>
+            </ul>
+          </div>
+          <div class="column-card accent-border">
+            <h3>🔬 Go Deeper</h3>
+            <ul>
+              <li><strong>Prompt Engineering Guide</strong><br><span class="text-sm text-gray">promptingguide.ai</span>
+              </li>
+              <li class="mt-8"><strong>Learn Prompting</strong><br><span
+                  class="text-sm text-gray">learnprompting.org</span></li>
+              <li class="mt-8"><strong>LangChain Documentation</strong><br><span
+                  class="text-sm text-gray">docs.langchain.com</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout accent mt-32" style="text-align:center; font-size:28px;">
+          <strong>Start writing prompts for your projects today.</strong><br>
+          <span style="font-size:24px;">Iterate. Test. Version them. Treat them as first-class engineering
+            artifacts.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SLIDE 52 — Thank You -->
+    <div class="slide title-slide" data-section="wrapup">
+      <div class="content">
+        <p class="section-label mb-16">Thank You</p>
+        <h2 class="slide-title large">Happy Prompting!</h2>
+        <p class="slide-subtitle">Questions, feedback, and discussion welcome.</p>
+        <p class="date mt-32">Press <kbd>?</kbd> for keyboard shortcuts</p>
+      </div>
+    </div>
+
+  </div><!-- /deck -->
+
+  <!-- ============================================================
+     PROGRESS BAR & COUNTER
+     ============================================================ -->
+  <div class="progress-bar" id="progressBar"></div>
+  <div class="slide-counter" id="slideCounter">1 / 52</div>
+
+  <!-- ============================================================
+     KEYBOARD HELP OVERLAY
+     ============================================================ -->
+  <div class="help-overlay" id="helpOverlay">
+    <div class="help-card">
+      <h3>Keyboard Shortcuts</h3>
+      <table>
+        <tr>
+          <td><kbd>→</kbd> or <kbd>Space</kbd></td>
+          <td>Next slide</td>
+        </tr>
+        <tr>
+          <td><kbd>←</kbd></td>
+          <td>Previous slide</td>
+        </tr>
+        <tr>
+          <td><kbd>Home</kbd></td>
+          <td>First slide</td>
+        </tr>
+        <tr>
+          <td><kbd>End</kbd></td>
+          <td>Last slide</td>
+        </tr>
+        <tr>
+          <td><kbd>F</kbd></td>
+          <td>Toggle fullscreen</td>
+        </tr>
+        <tr>
+          <td><kbd>T</kbd></td>
+          <td>Table of contents</td>
+        </tr>
+        <tr>
+          <td><kbd>R</kbd></td>
+          <td>Reveal next bullet</td>
+        </tr>
+        <tr>
+          <td><kbd>?</kbd></td>
+          <td>Toggle this help</td>
+        </tr>
+        <tr>
+          <td><kbd>Esc</kbd></td>
+          <td>Close overlay</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============================================================
+     JAVASCRIPT — Navigation & Interactivity
+     ============================================================ -->
+  <script>
+    (function () {
+      "use strict";
+
+      const SLIDES = Array.from(document.querySelectorAll(".slide"));
+      const TOTAL = SLIDES.length;
+      const counter = document.getElementById("slideCounter");
+      const progressBar = document.getElementById("progressBar");
+      const helpOverlay = document.getElementById("helpOverlay");
+
+      let current = 0;
+
+      function updateUI() {
+        counter.textContent = (current + 1) + " / " + TOTAL;
+        progressBar.style.width = ((current + 1) / TOTAL * 100) + "%";
+      }
+
+      function goToSlide(index) {
+        if (index < 0 || index >= TOTAL || index === current) return;
+
+        const dir = index > current ? "exit-left" : "";
+
+        SLIDES[current].classList.remove("active");
+        if (dir) SLIDES[current].classList.add("exit-left");
+
+        setTimeout(function () {
+          SLIDES.forEach(function (s) { s.classList.remove("exit-left"); });
+        }, 550);
+
+        current = index;
+        SLIDES[current].classList.add("active");
+        updateUI();
+      }
+
+      function next() { goToSlide(current + 1); }
+      function prev() { goToSlide(current - 1); }
+
+      function toggleHelp() {
+        helpOverlay.classList.toggle("visible");
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(function () { });
+        } else {
+          document.exitFullscreen();
+        }
+      }
+
+      function revealNext() {
+        var slide = SLIDES[current];
+        var hidden = slide.querySelectorAll(".reveal-item:not(.revealed)");
+        if (hidden.length > 0) {
+          hidden[0].classList.add("revealed");
+        }
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          if (helpOverlay.classList.contains("visible")) {
+            helpOverlay.classList.remove("visible");
+          }
+          return;
+        }
+
+        if (helpOverlay.classList.contains("visible") && e.key !== "?") return;
+
+        switch (e.key) {
+          case "ArrowRight":
+          case " ":
+            e.preventDefault();
+            next();
+            break;
+          case "ArrowLeft":
+            e.preventDefault();
+            prev();
+            break;
+          case "Home":
+            e.preventDefault();
+            goToSlide(0);
+            break;
+          case "End":
+            e.preventDefault();
+            goToSlide(TOTAL - 1);
+            break;
+          case "?":
+            e.preventDefault();
+            toggleHelp();
+            break;
+          case "f":
+          case "F":
+            e.preventDefault();
+            toggleFullscreen();
+            break;
+          case "t":
+          case "T":
+            e.preventDefault();
+            goToSlide(1);
+            break;
+          case "r":
+          case "R":
+            e.preventDefault();
+            revealNext();
+            break;
+        }
+      });
+
+      helpOverlay.addEventListener("click", function (e) {
+        if (e.target === helpOverlay) {
+          helpOverlay.classList.remove("visible");
+        }
+      });
+
+      window.goToSlide = goToSlide;
+
+      updateUI();
+    })();
+  </script>
+</body>
+
+</html>

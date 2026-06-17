@@ -1,0 +1,5 @@
+flask
+flask-cors
+litellm
+python-dotenv
+watchdog
