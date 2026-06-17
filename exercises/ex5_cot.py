@@ -36,7 +36,29 @@ BROKEN_PROMPT = "Create a budget breakdown for this trip: {trip_details}"
 #       3. Then give the final ₹ allocation
 #       This forces it to reason before committing to numbers.
 YOUR_PROMPT = """
-Create a budget breakdown for this trip: {trip_details}
+Create a detailed budget breakdown for this trip. Think step by step.
+
+TRIP DETAILS:
+{trip_details}
+
+Follow these steps in order:
+
+Step 1 — Identify all cost categories:
+List every category of expense for this trip (accommodation, food, local transport, activities, shopping buffer, emergencies).
+
+Step 2 — Reason through each category:
+For each category, explain your estimate logic. Example: "Accommodation: mid-range heritage hotel in Rajasthan averages ₹2,500/night × 6 nights = ₹15,000"
+
+Step 3 — Allocate the budget:
+Assign a ₹ amount to each category based on your reasoning above.
+
+Step 4 — Verify the total:
+Sum all categories. If it exceeds the total budget, explain which categories to trim and by how much.
+
+Step 5 — Final summary table:
+Present a clean table: Category | Estimated Cost (₹) | % of Budget
+
+Total must not exceed the stated budget.
 """
 
 # ── Metadata ─────────────────────────────────────────────────────────────────

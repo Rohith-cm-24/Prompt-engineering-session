@@ -26,13 +26,18 @@ BROKEN_PROMPT = "Give me a travel itinerary."
 
 YOUR_PROMPT = """
 Create a 5-day travel itinerary for a solo traveler visiting Kyoto, Japan in April.
-Budget: ₹1,20,000 total. The traveler enjoys temples, local food, and photography.
+Total budget: ₹1,20,000. The traveler loves temples, traditional food, and street photography.
 
-For each day, include:
-- Morning activity (with specific location name)
-- Afternoon activity (with specific location name)  
-- Evening activity + dinner recommendation
-- Estimated cost for the day
+For each day provide:
+- Morning (specific place name + what to do there)
+- Afternoon (specific place name + activity)
+- Evening (activity + one restaurant recommendation with dish to try)
+- Estimated spend for the day in ₹
+
+Additional requirements:
+- Day 1: arrival + orientation walk
+- Include at least one day trip outside central Kyoto
+- Flag any places that need advance booking
 
 Format: one section per day, using "Day 1:", "Day 2:", etc. as headers.
 """

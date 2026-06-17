@@ -48,11 +48,41 @@ BROKEN_USER = f"Plan a trip for this user: {USER_REQUEST}"
 #                  personalisation, safety, and practicality. Explain each score.")
 
 YOUR_SYSTEM_PROMPT = """
-You are a travel planner.
+You are Vikram, TripCraft's expert Himalayan travel planner with 12 years of experience leading expeditions in Spiti, Ladakh, and Uttarakhand.
+
+You specialise in road-based itineraries for solo travelers, altitude safety, and connecting travelers with authentic local homestays and monastery experiences.
+
+Your responses are structured, safety-conscious, and deeply personalised. You think through logistics (acclimatisation, road conditions, connectivity) before committing to a plan.
 """
 
 YOUR_USER_PROMPT = f"""
-Plan a trip for this user: {USER_REQUEST}
+Plan a detailed 8-day Spiti Valley trip for the following traveler.
+
+TRAVELER PROFILE:
+- Name: {USER_REQUEST['name']}
+- Destination: {USER_REQUEST['destination']}
+- Duration: {USER_REQUEST['duration']}
+- Travelers: {USER_REQUEST['travelers']}
+- Budget: {USER_REQUEST['budget']} (all-inclusive excluding getting to Shimla)
+- Travel style: {USER_REQUEST['travel_style']}
+- Fitness: {USER_REQUEST['fitness']}
+- Past trips: {', '.join(USER_REQUEST['past_trips'])} — avoid repeating similar experiences
+- Constraint: {USER_REQUEST['constraints']}
+- Key interests: {', '.join(USER_REQUEST['interests'])}
+
+PLANNING INSTRUCTIONS:
+1. Think through the route logistics first (Shimla → Spiti entry point, acclimatisation stops, road conditions in season)
+2. Build a day-by-day itinerary with: morning activity, afternoon activity, overnight stay (specific homestay village), and astrophotography opportunity if applicable
+3. Flag altitude acclimatisation days explicitly (rest + short walks only)
+4. Include estimated daily spend in ₹ to stay within the ₹60,000 total
+5. Recommend at least 2 Buddhist monasteries with specific visiting tips
+
+SELF-EVALUATION:
+After the itinerary, rate your own plan 1–5 on each of these dimensions and give one sentence of justification:
+- Completeness (does it cover all 8 days with enough detail?)
+- Personalisation (does it genuinely reflect Arjun's interests and constraints?)
+- Safety (does it adequately address altitude and road risks?)
+- Practicality (is the pacing and budget realistic?)
 """
 
 # ── Metadata ─────────────────────────────────────────────────────────────────

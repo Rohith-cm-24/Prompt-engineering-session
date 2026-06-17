@@ -32,9 +32,28 @@ BROKEN_PROMPT = "Classify the sentiment of this review: {review}"
 # HINT: Show the model exactly 3-5 labelled examples before the real input.
 #       Format: Review: "..." → Label: Positive/Neutral/Negative
 #       End with the actual review using {review} placeholder.
-YOUR_PROMPT = """
-Classify the sentiment of this review: {review}
-"""
+YOUR_PROMPT = """Classify the sentiment of the following travel review.
+Respond with ONLY one word — exactly one of: Positive, Neutral, or Negative. No other text.
+
+Examples:
+Review: "Absolutely loved every moment, would go back in a heartbeat!"
+Label: Positive
+
+Review: "The place was fine. Nothing special, nothing terrible."
+Label: Neutral
+
+Review: "Completely ruined our trip. Dirty rooms and rude staff."
+Label: Negative
+
+Review: "The location was great but food was just okay."
+Label: Neutral
+
+Review: "Hidden gem! Exceeded all expectations, highly recommend."
+Label: Positive
+
+Now classify this review:
+Review: "{review}"
+Label:"""
 
 # ── Metadata ─────────────────────────────────────────────────────────────────
 EXERCISE_META = {

@@ -33,7 +33,24 @@ BROKEN_PROMPT = f"Recommend things to do in {DESTINATION}."
 # HINT: Format the USER_PROFILE into the prompt. The model only knows
 #       what you tell it. It has NO memory of the user from other sessions.
 YOUR_PROMPT = f"""
-Recommend things to do in {DESTINATION}.
+You are a travel advisor helping a specific user plan their trip.
+
+USER PROFILE:
+- Name: {USER_PROFILE['name']}
+- Past trips: {', '.join(USER_PROFILE['past_trips'])} (avoid repeating similar experiences)
+- Budget: {USER_PROFILE['budget']}
+- Travel style: {USER_PROFILE['travel_style']}
+- Dietary preference: {USER_PROFILE['dietary']} (strict — all food recommendations must be vegetarian)
+- Dislikes: {', '.join(USER_PROFILE['dislikes'])}
+
+TASK:
+Recommend 5 things to do in {DESTINATION} specifically tailored to {USER_PROFILE['name']}'s profile above.
+For each recommendation:
+1. Name the place/activity
+2. Explain in one sentence why it suits HER specifically (reference her profile)
+3. Estimate daily cost in ₹
+
+Do NOT recommend crowded beaches or activities requiring long bus rides.
 """
 
 # ── Metadata ─────────────────────────────────────────────────────────────────
