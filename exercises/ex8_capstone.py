@@ -141,7 +141,7 @@ def evaluate(llm, result):
         },
         {
             "name": "Self-Evaluation Rubric",
-            "description": "Does the output include a self-scored rubric evaluating its own quality on multiple dimensions?",
+            "description": "Does the output end with a self-scored rubric (e.g. 'Completeness: 4/5') that evaluates the plan on multiple dimensions with justification?",
         },
     ])
 

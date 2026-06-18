@@ -608,10 +608,11 @@ function renderSplit(meta, data) {
   if (!r) return '';
 
   const evalData = r.eval || null;
+  const evalBroken = r.eval_broken || null;
 
   return `
   <div class="split">
-    ${renderPanel('Broken Prompt', 'bad', r.broken, null)}
+    ${renderPanel('Broken Prompt', 'bad', r.broken, evalBroken)}
     ${renderPanel('Your Prompt', 'good', r.yours, evalData)}
   </div>`;
 }
@@ -783,7 +784,7 @@ function renderPanel(label, type, side, evalData) {
       <div class="prompt-code" id="${promptId}">${escHtml(promptText)}</div>
     </div>
     <div class="output-section">${outputHtml}</div>
-    ${type === 'good' ? renderEvalCard(evalData) : ''}
+    ${renderEvalCard(evalData)}
   </div>`;
 }
 

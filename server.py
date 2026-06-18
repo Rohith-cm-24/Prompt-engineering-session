@@ -61,12 +61,19 @@ def run_exercise(ex_id: int):
         mod = load_exercise_module(f)
         result = mod.run(llm)
 
-        # Run exercise-specific evaluator if defined
+        # Run exercise-specific evaluator if defined — once for yours, once for broken
         if hasattr(mod, "evaluate"):
             try:
                 result["eval"] = mod.evaluate(llm, result)
             except Exception as eval_err:
                 result["eval"] = {"error": str(eval_err), "type": "error"}
+
+            try:
+                # Evaluate the broken prompt by swapping it into the "yours" slot
+                broken_as_yours = {**result, "yours": result["broken"]}
+                result["eval_broken"] = mod.evaluate(llm, broken_as_yours)
+            except Exception as eval_err:
+                result["eval_broken"] = {"error": str(eval_err), "type": "error"}
 
         results_cache[ex_id] = {
             "status": "done",

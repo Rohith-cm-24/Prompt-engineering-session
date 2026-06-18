@@ -104,6 +104,17 @@ def evaluate_with_llm(llm, output: str, criteria: list) -> dict:
         for i, c in enumerate(criteria)
     )
 
+    # For long outputs, preserve both the beginning (structure/content) and
+    # the end (self-evaluations, summaries) so neither gets cut off.
+    if len(output) > 3000:
+        output_sample = (
+            output[:1800]
+            + "\n\n[... middle section omitted for brevity ...]\n\n"
+            + output[-1200:]
+        )
+    else:
+        output_sample = output
+
     prompt = f"""You are an expert evaluator assessing the quality of AI prompt engineering outputs.
 
 Rate the following output on each criterion using a scale of 1 to 5:
@@ -114,7 +125,7 @@ EVALUATION CRITERIA:
 
 OUTPUT TO EVALUATE:
 \"\"\"
-{output[:3000]}
+{output_sample}
 \"\"\"
 
 Respond with ONLY valid JSON — no markdown fences, no extra text:
