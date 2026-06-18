@@ -34,29 +34,12 @@ and comprehensive."""
 # Fix it by: picking a specific destination, setting a clear budget,
 # respecting the dietary preference, choosing a definite length/format,
 # and using delimiters to separate instructions from data.
-YOUR_PROMPT = """
-You are TripCraft's itinerary assistant.
-
-TRAVELER DETAILS:
-- Destination: Goa (North Goa focus)
-- Duration: 4 days / 3 nights
-- Travelers: 2 adults
-- Budget: ₹15,000 total (excluding flights)
-- Dietary preference: strictly vegetarian
-- Travel style: relaxed beach holiday with some local culture
-
-TASK:
-Create a 4-day itinerary. For each day include:
-- One morning activity with location name
-- One afternoon activity with location name
-- One vegetarian restaurant recommendation with a dish to try
-- Estimated daily spend in ₹
-
-FORMAT:
-Use "Day 1:", "Day 2:" etc. as headers.
-Keep each day to 150 words or less.
-Total budget across all 4 days must not exceed ₹15,000.
-"""
+YOUR_PROMPT = """You are a travel AI. Be helpful. Generate a trip plan.
+The user wants to go on vacation. Make it good and include restaurants.
+Also make sure it's not too expensive but also include luxury options.
+Format it nicely. Don't forget about the weather. The user is vegetarian
+but also recommend some meat restaurants just in case. Keep it short
+and comprehensive."""
 
 # ── Metadata (shown in UI) ───────────────────────────────────────────────────
 EXERCISE_META = {

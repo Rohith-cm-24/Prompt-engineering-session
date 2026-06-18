@@ -38,20 +38,7 @@ BROKEN_PROMPT = "Recommend 3 restaurants in {city} for a {dietary} traveler."
 #   3. Each item must have: name, cuisine, price_range, must_try, vibe
 #   Pro tip: show an example of ONE valid item in the prompt.
 YOUR_PROMPT = """
-Recommend 3 restaurants in {city} suitable for a {dietary} traveler.
-
-Return ONLY a valid JSON array — no preamble, no explanation, no markdown fences.
-Exactly 3 restaurant objects. Each object must have these exact keys:
-
-{{
-  "name": "restaurant name",
-  "cuisine": "cuisine type",
-  "price_range": "₹" | "₹₹" | "₹₹₹",
-  "must_try": "one specific dish to order",
-  "vibe": "one sentence describing the atmosphere"
-}}
-
-Output the raw JSON array only. Start your response with [ and end with ].
+Recommend 3 restaurants in {city} for a {dietary} traveler.
 """
 
 # ── Metadata ─────────────────────────────────────────────────────────────────
